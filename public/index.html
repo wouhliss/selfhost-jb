@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>selfhost-jb · control panel</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="dot"></span>
+      <h1>selfhost-jb</h1>
+      <span class="tag">PS5 User's Guide override host</span>
+    </div>
+    <button id="restart" class="ghost">Restart services</button>
+  </header>
+
+  <main>
+    <section class="cards" id="cards"></section>
+
+    <div class="grid">
+      <section class="panel">
+        <h2>Console setup</h2>
+        <ol class="steps">
+          <li>On the PS5: <b>Settings → Network → Settings → Set Up Internet Connection</b>.</li>
+          <li>Select your network → <b>Advanced Settings</b> (or Custom).</li>
+          <li>Set <b>DNS Settings</b> to <b>Manual</b>.</li>
+          <li>Enter <b>Primary DNS</b> = <code id="dns-ip">…</code> <button class="copy" data-copy="dns-ip">copy</button></li>
+          <li>Leave Secondary DNS blank (or <code>0.0.0.0</code>), save, and test the connection.</li>
+          <li>Open <b>Settings → User's Guide, Health &amp; Safety, and Other Information → User's Guide</b>.</li>
+        </ol>
+        <p class="hint">The console must be on the <b>same LAN</b> as this machine, and this machine's firewall must allow inbound <b>udp/53</b> and <b>tcp/80</b>.</p>
+      </section>
+
+      <section class="panel">
+        <h2>Override configuration</h2>
+        <form id="cfg-form">
+          <label>Mode
+            <select name="mode">
+              <option value="selective">selective — only override the hosts below</option>
+              <option value="catchall">catchall — redirect every lookup here</option>
+            </select>
+          </label>
+
+          <label>This server's IP (what overridden hosts resolve to)
+            <select name="targetIp" id="targetIp"></select>
+          </label>
+
+          <label>Override hosts <span class="muted">(one per line; <code>*.</code> prefix allowed)</span>
+            <textarea name="overrideHosts" rows="4" spellcheck="false"></textarea>
+          </label>
+
+          <label>Upstream DNS <span class="muted">(comma-separated, for forwarded queries)</span>
+            <input name="upstream" type="text" spellcheck="false" />
+          </label>
+
+          <div class="row">
+            <label>Active payload
+              <select name="active" id="active"></select>
+            </label>
+            <label>TTL (s)
+              <input name="ttl" type="number" min="0" max="86400" style="width:6rem" />
+            </label>
+          </div>
+
+          <div class="actions">
+            <button type="submit" class="primary">Save &amp; apply</button>
+            <span id="save-status" class="save-status"></span>
+          </div>
+        </form>
+      </section>
+    </div>
+
+    <section class="panel">
+      <div class="log-head">
+        <h2>Live requests</h2>
+        <div class="log-controls">
+          <input id="log-filter" placeholder="filter…" />
+          <label class="chk"><input type="checkbox" id="only-hits" /> only console hits</label>
+          <button id="log-clear" class="ghost small">clear</button>
+        </div>
+      </div>
+      <div id="log" class="log"></div>
+    </section>
+  </main>
+
+  <footer>
+    <span>For use with hardware you own. Serve only payloads you are authorised to run.</span>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>selfhost-jb · override active</title>
+  <style>
+    html, body { margin: 0; height: 100%; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(1000px 700px at 70% -10%, #15223f 0%, #0b0e14 60%);
+      color: #e6ebf4;
+      display: flex; align-items: center; justify-content: center;
+      min-height: 100%;
+    }
+    .card {
+      max-width: 640px; width: calc(100% - 3rem);
+      background: #141925; border: 1px solid #273041; border-radius: 18px;
+      padding: 2.2rem 2.4rem; box-shadow: 0 30px 80px rgba(0,0,0,0.5);
+    }
+    .ok { display: inline-flex; align-items: center; gap: 0.5rem; color: #3ddc84; font-weight: 600; letter-spacing: 0.02em; }
+    .ok .dot { width: 12px; height: 12px; border-radius: 50%; background: #3ddc84; box-shadow: 0 0 12px #3ddc84; }
+    h1 { font-size: 1.6rem; margin: 0.8rem 0 0.4rem; }
+    p { color: #9aa6bd; line-height: 1.6; }
+    code { font-family: ui-monospace, Menlo, Consolas, monospace; background: #1b2230; padding: 0.1rem 0.4rem; border-radius: 6px; color: #cdd7ea; }
+    .meta { margin-top: 1.5rem; border-top: 1px solid #273041; padding-top: 1rem; font-size: 0.85rem; }
+    .meta div { margin: 0.25rem 0; }
+    .meta .k { color: #6f7c93; display: inline-block; width: 7.5rem; }
+    .note { margin-top: 1.4rem; font-size: 0.82rem; color: #6f7c93; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="ok"><span class="dot"></span> Override active</div>
+    <h1>Your self-hosted host is reachable.</h1>
+    <p>
+      This device resolved an overridden host to your <b>selfhost-jb</b> server and
+      loaded this page over your LAN. Replace the contents of
+      <code>payloads/default/</code> (or add a new folder and select it in the
+      admin dashboard) with the page/app you want to serve.
+    </p>
+
+    <div class="meta">
+      <div><span class="k">Loaded at</span> <span id="time"></span></div>
+      <div><span class="k">This URL</span> <span id="url"></span></div>
+      <div><span class="k">User-Agent</span> <span id="ua"></span></div>
+      <div><span class="k">Platform</span> <span id="plat"></span></div>
+    </div>
+
+    <p class="note">
+      Serve only content you are authorised to run, on hardware you own.
+    </p>
+  </div>
+
+  <script>
+    document.getElementById("time").textContent = new Date().toLocaleString();
+    document.getElementById("url").textContent = location.href;
+    document.getElementById("ua").textContent = navigator.userAgent;
+    document.getElementById("plat").textContent =
+      navigator.platform + " · " + screen.width + "×" + screen.height;
+  </script>
+</body>
+</html>

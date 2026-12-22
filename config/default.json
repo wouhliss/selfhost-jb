@@ -1,0 +1,35 @@
+{
+  "//": "Edit via the admin UI (http://<server-ip>:8080) or by hand. Changes are persisted to config/runtime.json.",
+
+  "dns": {
+    "enabled": true,
+    "host": "0.0.0.0",
+    "port": 53,
+    "ttl": 60,
+    "upstream": ["1.1.1.1", "8.8.8.8"],
+    "upstreamPort": 53,
+    "upstreamTimeoutMs": 4000,
+
+    "mode": "selective",
+
+    "overrideHosts": [
+      "manuals.playstation.net"
+    ]
+  },
+
+  "payload": {
+    "enabled": true,
+    "host": "0.0.0.0",
+    "port": 80,
+    "root": "payloads",
+    "active": "default"
+  },
+
+  "admin": {
+    "enabled": true,
+    "host": "0.0.0.0",
+    "port": 8080
+  },
+
+  "//modes": "selective = only overrideHosts resolve to this server, everything else is forwarded upstream (recommended, keeps console internet working). catchall = every A query resolves to this server (only use on an isolated/offline setup)."
+}

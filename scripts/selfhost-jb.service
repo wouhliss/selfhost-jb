@@ -1,0 +1,29 @@
+# systemd unit for selfhost-jb.
+#
+# 1. Edit User= and WorkingDirectory= below.
+# 2. Grant Node the port capability:   sudo ./scripts/setup-ports.sh
+# 3. sudo cp scripts/selfhost-jb.service /etc/systemd/system/
+#    sudo systemctl daemon-reload
+#    sudo systemctl enable --now selfhost-jb
+#
+# Logs:  journalctl -u selfhost-jb -f
+
+[Unit]
+Description=selfhost-jb (PS5 User's Guide override host)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=youruser
+WorkingDirectory=/opt/selfhost-jb
+ExecStart=/usr/bin/env node src/index.js
+Restart=on-failure
+RestartSec=3
+# If you prefer not to use setcap, grant the capability to the service instead:
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
