@@ -1,71 +1,73 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>selfhost-jb · override active</title>
-  <style>
-    html, body { margin: 0; height: 100%; }
-    body {
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      background: radial-gradient(1000px 700px at 70% -10%, #15223f 0%, #0b0e14 60%);
-      color: #e6ebf4;
-      display: flex; align-items: center; justify-content: center;
-      min-height: 100%;
-    }
-    .card {
-      max-width: 640px; width: calc(100% - 3rem);
-      background: #141925; border: 1px solid #273041; border-radius: 18px;
-      padding: 2.2rem 2.4rem; box-shadow: 0 30px 80px rgba(0,0,0,0.5);
-    }
-    .ok { display: inline-flex; align-items: center; gap: 0.5rem; color: #3ddc84; font-weight: 600; letter-spacing: 0.02em; }
-    .ok .dot { width: 12px; height: 12px; border-radius: 50%; background: #3ddc84; box-shadow: 0 0 12px #3ddc84; }
-    h1 { font-size: 1.6rem; margin: 0.8rem 0 0.4rem; }
-    p { color: #9aa6bd; line-height: 1.6; }
-    code { font-family: ui-monospace, Menlo, Consolas, monospace; background: #1b2230; padding: 0.1rem 0.4rem; border-radius: 6px; color: #cdd7ea; }
-    .meta { margin-top: 1.5rem; border-top: 1px solid #273041; padding-top: 1rem; font-size: 0.85rem; }
-    .meta div { margin: 0.25rem 0; }
-    .meta .k { color: #6f7c93; display: inline-block; width: 7.5rem; }
-    .note { margin-top: 1.4rem; font-size: 0.82rem; color: #6f7c93; }
-  </style>
-</head>
-<body>
-  <div class="card">
-    <div class="ok"><span class="dot"></span> Override active</div>
-    <h1>Your self-hosted host is reachable.</h1>
-    <p>
-      This device resolved an overridden host to your <b>selfhost-jb</b> server and
-      loaded this page over your LAN. Replace the contents of
-      <code>payloads/default/</code> (or add a new folder and select it in the
-      admin dashboard) with the page/app you want to serve.
-    </p>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#071522" />
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+    <title>ElNino — PS5 FontRanges native bootstrap</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="page">
+      <header class="intro">
+        <div class="brand-row">
+          <img class="project-logo" src="project-logo.png" alt="ElNino" />
+          <div class="brand-copy">
+            <h1>ElNino</h1>
+            <p class="creators">by <strong>BreadJS</strong>, <strong>Ascend</strong> &amp; <strong>GK1899</strong></p>
+            <p class="fw-detect" id="fw-detect" aria-live="polite" hidden>Detecting firmware…</p>
+          </div>
+        </div>
+        <div class="credits-area">
+          <div class="credits" aria-label="Credits">
+            <p><strong>SSN (Jaden Miller)</strong> — Gave us userland R/W</p>
+            <p><strong>TFujiwara</strong> — Gave NaN subscription for GLM 5.3</p>
+            <p><strong>discodrew</strong> — For using Claude subscription</p>
+          </div>
+          <aside class="community-thanks" aria-label="Community thanks">
+            <strong>UnknownLabs community</strong>
+            <span>Thanks for the ride and the fun calls.</span>
+          </aside>
+        </div>
+      </header>
 
-    <div class="meta">
-      <div><span class="k">Loaded at</span> <span id="time"></span></div>
-      <div><span class="k">This URL</span> <span id="url"></span></div>
-      <div><span class="k">User-Agent</span> <span id="ua"></span></div>
-      <div><span class="k">Platform</span> <span id="plat"></span></div>
-    </div>
+      <section class="console" aria-label="Jailbreak logs">
+        <div class="console-header">
+          <div class="console-heading">
+            <span class="console-icon" aria-hidden="true">&gt;_</span>
+            <h2>Logs</h2>
+          </div>
+          <span class="console-status"><span class="status-dot" id="status-dot"></span><span id="status-text">Ready</span></span>
+        </div>
+        <div class="log-output" id="log-output" role="log" aria-live="polite" aria-relevant="additions">
+          <pre id="console"></pre>
+        </div>
+        <div class="console-footer"><span>CONSOLE OUTPUT</span><span id="log-count">native bootstrap</span></div>
+      </section>
 
-    <p class="note">
-      Serve only content you are authorised to run, on hardware you own.
-    </p>
-  </div>
+      <p id="success-banner" class="success-banner" role="status" hidden></p>
 
-  <script>
-    document.getElementById("time").textContent = new Date().toLocaleString();
-    document.getElementById("url").textContent = location.href;
-    document.getElementById("ua").textContent = navigator.userAgent;
-    document.getElementById("plat").textContent =
-      navigator.platform + " · " + screen.width + "×" + screen.height;
-  </script>
+      <p id="restart-banner" class="restart-banner" role="alert" hidden>
+        &#9888; Something failed &mdash; please <strong>restart your PS5</strong> and reload this page to try again.
+      </p>
+    </main>
 
-  <!--
-    Demo of the post-jb payload chain. In a real jailbreak page you would call
-    SelfhostChain.ready() only after the WebKit+kernel exploit succeeds and the
-    ELF loader is listening. Here we signal ready ~3s after load so you can see
-    the chain overlay and confirm the host pushes your ELF payloads.
-  -->
-  <script src="/__chain/autochain.js" data-ready-after="3000"></script>
-</body>
+    <script>
+      (function () {
+        var cacheBust = '?v=' + Date.now();
+        function load(src, onerror) {
+          var script = document.createElement('script');
+          script.src = src + cacheBust;
+          script.async = false;
+          if (onerror) script.onerror = onerror;
+          document.body.appendChild(script);
+        }
+        load('src/main.js');
+      })();
+    </script>
+
+    <!-- selfhost-jb chain overlay — signals ready + shows chain progress after jb success -->
+    <script src="/__chain/autochain.js"></script>
+  </body>
 </html>

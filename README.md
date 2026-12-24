@@ -10,10 +10,13 @@ when the console looks up that host, it reaches a page **you** serve on your
 local network instead — entirely self-hosted, with no third-party server in
 the loop.
 
-It is **infrastructure only**: a DNS redirector plus a static web host and a
-control panel. It ships a harmless "override active" landing page and does
-**not** include, download, or run any exploit. You supply whatever content you
-put in `payloads/`.
+Out of the box it ships the
+[**ElNino**](https://github.com/BreadJS/elnino) PS5 jailbreak chain
+(by **BreadJS**, **Ascend** & **GK1899**) as the default payload — supporting
+firmwares **14.00 – 14.42** via the FontRanges WebKit exploit. After the
+jailbreak succeeds, the built-in **payload chain** pushes the **Payload
+Manager** (and any other ELFs you configure) to the console's ELF loader
+automatically.
 
 ```
 ┌─────────┐   DNS: what is manuals.playstation.net?   ┌──────────────────┐
@@ -105,7 +108,9 @@ holds the shipped defaults.
 
 Drop your content in a folder under `payloads/` and select it in the
 dashboard. See [`payloads/README.md`](payloads/README.md). The project ships
-only the benign `payloads/default/` page.
+the **ElNino** jailbreak chain in `payloads/default/` and the **Payload
+Manager v0.6.6** ELF in `payloads/elf/`. Add more ELF payloads to
+`payloads/elf/` and configure the chain order in the dashboard.
 
 ## Chaining payloads after the jb
 
@@ -186,8 +191,9 @@ drop-in script to the **end** of your jb page:
   moment the exploit has finished and the loader is listening (more reliable).
 
 The script also shows a live progress overlay on the TV. The shipped
-`payloads/default/` page already includes it, so you can watch the chain fire
-end-to-end before adding a real exploit.
+**ElNino** default page already includes it and calls `SelfhostChain.ready()`
+automatically when the jailbreak succeeds — the chain fires end-to-end
+with no extra setup.
 
 ### Manual / testing
 
@@ -210,7 +216,7 @@ that signalled ready.
 
 Default is **raw ELF streamed until the socket closes**, which matches common
 PS5 ELF loaders (e.g. ps5-payload-dev `elfldr`). Use the 4-byte length prefix
-only if your loader expects one. This project ships **no** ELF payloads.
+only if your loader expects one.
 
 ## Running without root
 
@@ -263,10 +269,9 @@ Ports 53 and 80 require privileges. Options:
 ## Scope & responsible use
 
 This project is for running software on **hardware you own**, within your own
-network. It is a generic DNS-redirect + static-host tool: it contains no
-exploit and fetches nothing. Serve only payloads you are authorised to run.
-You are responsible for how you use it, and for complying with the terms and
-laws that apply to you.
+network. The included ElNino jailbreak chain is public, open-source software
+([GitHub](https://github.com/BreadJS/elnino)). You are responsible for how you
+use it, and for complying with the terms and laws that apply to you.
 
 ## License
 

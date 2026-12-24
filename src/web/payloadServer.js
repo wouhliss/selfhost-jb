@@ -35,6 +35,7 @@ const MIME = {
   ".ico": "image/x-icon",
   ".wasm": "application/wasm",
   ".bin": "application/octet-stream",
+  ".elf": "application/octet-stream",
   ".txt": "text/plain; charset=utf-8",
   ".map": "application/json; charset=utf-8",
 };
