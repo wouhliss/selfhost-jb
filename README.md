@@ -36,10 +36,15 @@ put in `payloads/`.
 - **Static payload host** — serves the selected folder from `payloads/` with
   correct MIME types (`.wasm`, `.bin`, images…), `no-store` caching, permissive
   CORS, and SPA-style `index.html` fallback.
+- **Post-jb payload chain** — after the jailbreak page runs, automatically
+  push one or more **ELF payloads** to the console's ELF loader (default
+  `tcp/9021`), in order, with configurable delays. Console IP is auto-detected;
+  progress shows on the TV and in the dashboard. See
+  [Chaining payloads after the jb](#chaining-payloads-after-the-jb).
 - **Web control panel** — pick the overridden hosts, the resolved IP, and the
-  active payload; see the exact DNS address to enter on the console; and watch
-  a **live request log** (every DNS hit and HTTP request, with User-Agent) to
-  confirm the console connected.
+  active payload; build the payload chain; see the exact DNS address to enter
+  on the console; and watch a **live request log** (every DNS hit and HTTP
+  request, with User-Agent) to confirm the console connected.
 - **Zero dependencies** — pure Node.js (≥18). No `npm install` needed.
 
 ## Requirements
@@ -100,6 +105,80 @@ Drop your content in a folder under `payloads/` and select it in the
 dashboard. See [`payloads/README.md`](payloads/README.md). The project ships
 only the benign `payloads/default/` page.
 
+## Chaining payloads after the jb
+
+The flow a PS5 host usually needs is **two stages**: first the browser page
+runs the WebKit + kernel exploit (the "jb"), then — once the console's **ELF
+loader** is listening — one or more **ELF payloads** are pushed to it. This
+app automates that second stage.
+
+```
+ ┌── stage 1 ──────────────┐     ┌── stage 2 (the chain) ───────────────────┐
+ │ console loads jb page   │     │ host → console ELF loader (tcp/9021)      │
+ │ WebKit + kernel exploit │ ──▶ │ ELF #1 ─(delay)─ ELF #2 ─(delay)─ …       │
+ │ ELF loader comes up     │     │ (ordered, with configurable gaps)         │
+ └─────────────────────────┘     └───────────────────────────────────────────┘
+        signals "ready" ──────────────┘
+```
+
+### 1. Add your ELF payloads
+
+Put the `.elf` (or `.bin`) files under `payloads/elf/` (git-ignored). See
+[`payloads/elf/README.md`](payloads/elf/README.md).
+
+### 2. Build the chain
+
+In the dashboard's **Payload chain** panel, add steps in the order they should
+run:
+
+- **ELF payload** — pick a file from `payloads/elf/`; optional per-step delay.
+- **delay** — wait N ms (e.g. to let a payload settle).
+- **redirect** — navigate the console's browser to another URL.
+
+Set the **ELF loader port** (default `9021`), the **delay between payloads**,
+and whether to **stop on the first error**. If your loader expects a 4-byte
+size header instead of a raw stream, switch **Length prefix** to *4-byte size*.
+
+### 3. Make the jb page signal "ready"
+
+The host only pushes the chain once the jb says the ELF loader is up. Add the
+drop-in script to the **end** of your jb page:
+
+```html
+<script src="/__chain/autochain.js" data-ready-after="2500"></script>
+```
+
+- `data-ready-after="<ms>"` signals ready that many ms after the page loads.
+- Or omit it and call `SelfhostChain.ready()` from your own code at the exact
+  moment the exploit has finished and the loader is listening (more reliable).
+
+The script also shows a live progress overlay on the TV. The shipped
+`payloads/default/` page already includes it, so you can watch the chain fire
+end-to-end before adding a real exploit.
+
+### Manual / testing
+
+Press **Run chain now** in the dashboard (optionally typing a console IP) to
+push the chain on demand — handy for re-sending a payload without reloading the
+jb page. The console IP is otherwise detected automatically from the request
+that signalled ready.
+
+### Chain endpoints (served on the payload host, port 80)
+
+| Path | Purpose |
+| --- | --- |
+| `POST /__chain/ready` | jb → host: loader is up; starts the chain (if `autoSendOnReady`). |
+| `GET /__chain/autochain.js` | the drop-in browser script. |
+| `GET /__chain/status` | current chain state (JSON). |
+| `GET /__chain/events` | live progress (SSE). |
+| `GET /__chain/run?ip=` | manual trigger. |
+
+### Wire format note
+
+Default is **raw ELF streamed until the socket closes**, which matches common
+PS5 ELF loaders (e.g. ps5-payload-dev `elfldr`). Use the 4-byte length prefix
+only if your loader expects one. This project ships **no** ELF payloads.
+
 ## Running without root
 
 Ports 53 and 80 require privileges. Options:
@@ -125,6 +204,12 @@ Ports 53 and 80 require privileges. Options:
 | `dns.ttl` | TTL (seconds) returned on override answers. |
 | `dns.targetIp` | IP that overridden hosts resolve to. Defaults to the detected LAN IP. |
 | `payload.root` / `payload.active` | Payload directory and the active subfolder. |
+| `chain.steps` | Ordered post-jb steps (`elf` / `delay` / `redirect`). |
+| `chain.elfPort` | Console ELF loader port (default `9021`). |
+| `chain.interPayloadDelayMs` | Default gap between ELF sends. |
+| `chain.autoSendOnReady` | Start the chain automatically when the jb signals ready. |
+| `chain.lengthPrefixBytes` | `0` = raw stream, `4` = send a 32-bit size header first. |
+| `chain.consoleIp` | Force a console IP instead of auto-detecting it. |
 | `*.port` / `*.host` | Listen ports/addresses for DNS, payload and admin servers. |
 
 ## How it works
@@ -133,9 +218,14 @@ Ports 53 and 80 require privileges. Options:
   override vs forward, builds an A answer (or AAAA NODATA, so clients fall back
   to IPv4) for overridden names, and relays everything else to an upstream
   resolver verbatim.
-- `src/web/payloadServer.js` — the static host the console reaches.
+- `src/web/payloadServer.js` — the static host the console reaches, plus the
+  `/__chain/*` control plane.
+- `src/chain/` — the post-jb chain: `elfSender.js` (TCP push to the ELF
+  loader), `orchestrator.js` (runs the ordered steps), `clientScript.js` (the
+  drop-in browser script).
 - `src/web/adminServer.js` + `public/` — the dashboard and its JSON API
-  (`/api/state`, `/api/config`, `/api/restart`, `/api/logs/stream`).
+  (`/api/state`, `/api/config`, `/api/restart`, `/api/logs/stream`,
+  `/api/chain/*`).
 
 ## Scope & responsible use
 

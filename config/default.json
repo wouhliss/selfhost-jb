@@ -31,5 +31,19 @@
     "port": 8080
   },
 
+  "chain": {
+    "enabled": true,
+    "readyPath": "/__chain/ready",
+    "autoSendOnReady": true,
+    "elfPort": 9021,
+    "interPayloadDelayMs": 1500,
+    "lengthPrefixBytes": 0,
+    "lengthEndian": "LE",
+    "stopOnError": true,
+    "consoleIp": "",
+    "steps": [],
+    "//steps": "Ordered list run after the jb signals ready. Each: {\"type\":\"elf\",\"file\":\"elf/foo.elf\",\"delayMs\":1500,\"enabled\":true} | {\"type\":\"delay\",\"delayMs\":2000} | {\"type\":\"redirect\",\"url\":\"http://...\"}. ELF files live under payloads/elf/ and 'file' is relative to the payloads root."
+  },
+
   "//modes": "selective = only overrideHosts resolve to this server, everything else is forwarded upstream (recommended, keeps console internet working). catchall = every A query resolves to this server (only use on an isolated/offline setup)."
 }

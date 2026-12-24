@@ -3,3 +3,7 @@ config/runtime.json
 *.log
 .DS_Store
 npm-debug.log*
+
+# User-supplied payloads (keep the folders + READMEs, ignore binaries)
+payloads/elf/*.elf
+payloads/elf/*.bin

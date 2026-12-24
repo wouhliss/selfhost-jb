@@ -74,6 +74,64 @@
 
     <section class="panel">
       <div class="log-head">
+        <h2>Payload chain <span class="muted" style="font-weight:400">— run after the jb</span></h2>
+        <div class="log-controls">
+          <input id="run-ip" placeholder="console IP" style="width:11rem" />
+          <button id="chain-run" class="ghost small">Run chain now</button>
+        </div>
+      </div>
+
+      <p class="hint" style="margin-top:0">
+        When the jb page signals it is done, the host pushes these payloads to the
+        console's ELF loader in order. Add this to the end of your jb page so it
+        signals ready and shows progress on the TV:
+        <code>&lt;script src="/__chain/autochain.js" data-ready-after="2500"&gt;&lt;/script&gt;</code>
+      </p>
+
+      <div class="chain-grid">
+        <div>
+          <div id="steps" class="steps-list"></div>
+          <div class="step-add">
+            <button data-add="elf" class="ghost small">+ ELF payload</button>
+            <button data-add="delay" class="ghost small">+ delay</button>
+            <button data-add="redirect" class="ghost small">+ redirect</button>
+          </div>
+        </div>
+
+        <form id="chain-form" class="chain-opts">
+          <label class="chk"><input type="checkbox" name="enabled" /> chain enabled</label>
+          <label class="chk"><input type="checkbox" name="autoSendOnReady" /> auto-send when jb signals ready</label>
+          <label class="chk"><input type="checkbox" name="stopOnError" /> stop on first error</label>
+          <label>ELF loader port
+            <input name="elfPort" type="number" min="1" max="65535" />
+          </label>
+          <label>Delay between payloads (ms)
+            <input name="interPayloadDelayMs" type="number" min="0" />
+          </label>
+          <label>Length prefix
+            <select name="lengthPrefixBytes">
+              <option value="0">none (raw stream)</option>
+              <option value="4">4-byte size</option>
+            </select>
+          </label>
+          <label>Ready path
+            <input name="readyPath" type="text" spellcheck="false" />
+          </label>
+          <label>Console IP override <span class="muted">(blank = auto-detect)</span>
+            <input name="consoleIp" type="text" spellcheck="false" placeholder="auto" />
+          </label>
+          <div class="actions">
+            <button type="submit" class="primary">Save chain</button>
+            <span id="chain-save-status" class="save-status"></span>
+          </div>
+        </form>
+      </div>
+
+      <div id="chain-status" class="chain-status"></div>
+    </section>
+
+    <section class="panel">
+      <div class="log-head">
         <h2>Live requests</h2>
         <div class="log-controls">
           <input id="log-filter" placeholder="filter…" />

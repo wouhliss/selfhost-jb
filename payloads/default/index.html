@@ -59,5 +59,13 @@
     document.getElementById("plat").textContent =
       navigator.platform + " · " + screen.width + "×" + screen.height;
   </script>
+
+  <!--
+    Demo of the post-jb payload chain. In a real jailbreak page you would call
+    SelfhostChain.ready() only after the WebKit+kernel exploit succeeds and the
+    ELF loader is listening. Here we signal ready ~3s after load so you can see
+    the chain overlay and confirm the host pushes your ELF payloads.
+  -->
+  <script src="/__chain/autochain.js" data-ready-after="3000"></script>
 </body>
 </html>
