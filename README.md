@@ -36,6 +36,13 @@ automatically.
   transparently forwards every other query upstream, so the console keeps full
   internet access and still passes its connection test. A `catchall` mode is
   available for isolated/offline setups.
+- **Update/telemetry block list** — answers a configurable set of hosts with
+  `NXDOMAIN` so the console can't reach them. The default list is the PS5 **and**
+  PS4 system-software **update download servers**, so a jailbreakable console
+  can't quietly pull a firmware update (remember: the PS5 **can't be
+  downgraded**). The update-*list* servers are deliberately left reachable so the
+  console still passes its connection test. See
+  [Blocking system updates](#blocking-system-updates).
 - **Static payload host** — serves the selected folder from `payloads/` with
   correct MIME types (`.wasm`, `.bin`, images…), `no-store` caching, permissive
   CORS, and SPA-style `index.html` fallback.
@@ -103,6 +110,43 @@ line; a `*.` prefix matches subdomains).
 
 Settings persist to `config/runtime.json` (git-ignored); `config/default.json`
 holds the shipped defaults.
+
+## Blocking system updates
+
+In **selective** mode, any host in the **block list** is answered with
+`NXDOMAIN` ("no such domain") instead of being forwarded upstream, so the
+console simply can't reach it. Edit the list in the dashboard (**Blocked hosts**,
+one host per line; a `*.` prefix matches subdomains only) or in
+`config/default.json` under `dns.blockHosts`.
+
+The shipped default blocks the **PS5 and PS4 system-software update *download*
+servers** — the hosts the console fetches a firmware image from:
+
+```
+d<region>01.ps5.update.playstation.net
+d<region>01.ps4.update.playstation.net
+update.playstation.{net,org}.edgesuite.net   (Akamai update CDNs)
+```
+
+PlayStation update hosts follow `<d|f|h><region>01.ps{4,5}.update.playstation.net`:
+
+| prefix | purpose                         | blocked? |
+| :----: | :------------------------------ | :------: |
+| `d`    | **download** the update image   | **yes**  |
+| `f`    | update **list** / version check | **no**   |
+| `h`    | release-notes / EULA pages      | no       |
+
+The `f…` update-list servers are left reachable **on purpose**: the console
+looks them up during its PSN connection test, and returning `NXDOMAIN` there
+makes the test fail with **NW-102312-9**. For the same reason the parent
+`update.playstation.net` is *not* in the list. The result: the console can see
+that an update exists but can't download it, while PSN, the store and online
+games keep working. Clear the block list entirely (empty the field) if you'd
+rather forward everything.
+
+> Precedence: `overrideHosts` wins over `blockHosts` if a name is in both. In
+> **catchall** mode every address lookup already resolves to this server, so the
+> block list isn't consulted.
 
 ## Payloads
 

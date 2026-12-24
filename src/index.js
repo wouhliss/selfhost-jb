@@ -69,6 +69,8 @@ function printBanner(ip, cfg) {
   console.log(`│  Admin dashboard:  http://${ip}:${cfg.admin.port}`.padEnd(55) + "│");
   console.log(`│  Override mode:    ${cfg.dns.mode}`.padEnd(55) + "│");
   console.log(`│  Overriding:       ${cfg.dns.overrideHosts.join(", ") || "(none)"}`.slice(0, 55).padEnd(55) + "│");
+  const blockCount = (cfg.dns.blockHosts || []).length;
+  console.log(`│  Blocking:         ${blockCount} host(s) -> NXDOMAIN`.slice(0, 55).padEnd(55) + "│");
   const chainSteps = (cfg.chain?.steps || []).filter((s) => s.enabled !== false).length;
   console.log(`│  Payload chain:    ${chainSteps} step(s) after jb -> port ${cfg.chain?.elfPort ?? 9021}`.slice(0, 55).padEnd(55) + "│");
   console.log(`└${line}┘\n`);

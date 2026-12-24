@@ -12,6 +12,7 @@ import {
   parseQuery,
   buildOverrideResponse,
   buildServfail,
+  buildNxdomain,
   typeName,
   TYPE,
 } from "./packet.js";
@@ -35,7 +36,7 @@ export class DnsServer {
   constructor(configStore) {
     this.configStore = configStore;
     this.socket = null;
-    this.stats = { queries: 0, overridden: 0, forwarded: 0, failed: 0 };
+    this.stats = { queries: 0, overridden: 0, blocked: 0, forwarded: 0, failed: 0 };
   }
 
   get cfg() {
@@ -115,6 +116,29 @@ export class DnsServer {
         return;
       } catch (err) {
         logger.error("dns", `failed to build override for ${query.name}: ${err.message}`);
+        // fall through to forwarding
+      }
+    }
+
+    // Blocked names (e.g. system-update download servers) are answered with
+    // NXDOMAIN instead of being forwarded, so the console cannot reach them.
+    const blocked =
+      isAddrType &&
+      dns.mode !== "catchall" &&
+      hostMatches(query.name, dns.blockHosts || []);
+
+    if (blocked) {
+      try {
+        this.send(buildNxdomain(msg, query), rinfo);
+        this.stats.blocked++;
+        logger.hit("dns", `block ${query.name} ${typeName(query.qtype)} -> NXDOMAIN`, {
+          client: rinfo.address,
+          name: query.name,
+          qtype: typeName(query.qtype),
+        });
+        return;
+      } catch (err) {
+        logger.error("dns", `failed to build block for ${query.name}: ${err.message}`);
         // fall through to forwarding
       }
     }

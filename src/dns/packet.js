@@ -140,6 +140,22 @@ export function buildServfail(reqBuf, query) {
   return head;
 }
 
+/**
+ * Build an NXDOMAIN response ("no such domain") for a given request. Used to
+ * block a name: the resolver reports the name does not exist, so the console
+ * cannot connect to it (e.g. system-update download servers).
+ */
+export function buildNxdomain(reqBuf, query) {
+  const head = Buffer.from(reqBuf.subarray(0, query.questionEnd));
+  const rd = query.flags & 0x0100;
+  head.writeUInt16BE(0x8000 | rd | 0x0080 | 0x0003, 2); // RCODE=3 NXDOMAIN
+  head.writeUInt16BE(1, 4); // QDCOUNT = 1
+  head.writeUInt16BE(0, 6); // ANCOUNT
+  head.writeUInt16BE(0, 8); // NSCOUNT
+  head.writeUInt16BE(0, 10); // ARCOUNT
+  return head;
+}
+
 export function typeName(t) {
   for (const [k, v] of Object.entries(TYPE)) if (v === t) return k;
   return `TYPE${t}`;

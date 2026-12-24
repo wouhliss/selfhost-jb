@@ -34,6 +34,7 @@ function renderCards() {
     { k: "Mode", v: c.dns.mode },
     { k: "Active payload", v: c.payload.active },
     { k: "DNS overrides served", v: `${dns.overridden || 0} <small>/ ${dns.queries || 0} queries</small>` },
+    { k: "DNS blocked (NXDOMAIN)", v: dns.blocked || 0 },
     { k: "Payload requests", v: web.requests || 0 },
   ];
   const wrap = $("#cards");
@@ -50,6 +51,7 @@ function renderForm() {
   const f = $("#cfg-form");
   f.mode.value = c.dns.mode;
   f.overrideHosts.value = (c.dns.overrideHosts || []).join("\n");
+  f.blockHosts.value = (c.dns.blockHosts || []).join("\n");
   f.upstream.value = (c.dns.upstream || []).join(", ");
   f.ttl.value = c.dns.ttl;
 
@@ -96,6 +98,10 @@ $("#cfg-form").addEventListener("submit", async (e) => {
       targetIp: f.targetIp.value,
       ttl: Number(f.ttl.value) || 0,
       overrideHosts: f.overrideHosts.value
+        .split(/\r?\n/)
+        .map((s) => s.trim())
+        .filter(Boolean),
+      blockHosts: f.blockHosts.value
         .split(/\r?\n/)
         .map((s) => s.trim())
         .filter(Boolean),
