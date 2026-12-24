@@ -159,20 +159,35 @@ button:hover { filter: brightness(1.1); }
 /* ---- chain panel ---- */
 .chain-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 1.25rem; margin-top: 0.5rem; }
 @media (max-width: 820px) { .chain-grid { grid-template-columns: 1fr; } }
-.steps-list { display: flex; flex-direction: column; gap: 0.5rem; }
-.step {
-  display: flex; align-items: center; gap: 0.5rem;
+.steps-list { display: flex; flex-direction: column; gap: 0.6rem; }
+.step-card {
   background: var(--panel-2); border: 1px solid var(--line);
-  border-radius: 10px; padding: 0.5rem 0.6rem;
+  border-radius: 12px; padding: 0.6rem 0.7rem;
 }
-.step.disabled { opacity: 0.5; }
-.step .grip { color: var(--muted); font-size: 0.8rem; min-width: 1.4rem; text-align: center; }
-.step .type { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--accent); min-width: 3.8rem; }
-.step select, .step input { margin: 0; }
-.step .flex { flex: 1; min-width: 0; }
-.step .mini { width: 5.5rem; flex: none; }
-.step button { padding: 0.25rem 0.5rem; font-size: 0.75rem; }
-.step-add { display: flex; gap: 0.5rem; margin-top: 0.7rem; flex-wrap: wrap; }
+.step-card.disabled { opacity: 0.5; }
+.step-head { display: flex; align-items: center; gap: 0.5rem; }
+.step-head .grip {
+  color: var(--muted); font-size: 0.78rem; min-width: 1.5rem; height: 1.5rem;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: #0d1119; border-radius: 6px;
+}
+.step-head .type {
+  font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em;
+  color: var(--accent); font-weight: 600;
+}
+.step-head .spacer { flex: 1; }
+.step-head button { padding: 0.2rem 0.45rem; font-size: 0.72rem; }
+.step-head button:disabled { opacity: 0.3; cursor: default; }
+.step-body, .step-timing { display: flex; gap: 0.5rem; margin-top: 0.55rem; flex-wrap: wrap; }
+.step-timing { border-top: 1px dashed var(--line); padding-top: 0.55rem; }
+.step-card label.f {
+  display: flex; flex-direction: column; gap: 0.2rem; margin: 0;
+  font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.04em;
+  color: var(--muted); min-width: 6rem; flex: none;
+}
+.step-card label.f.grow { flex: 1; min-width: 8rem; }
+.step-card label.f input, .step-card label.f select { margin: 0; font-size: 0.85rem; text-transform: none; letter-spacing: 0; }
+.step-add { display: flex; gap: 0.5rem; margin-top: 0.8rem; flex-wrap: wrap; }
 .chain-opts label { margin-bottom: 0.7rem; }
 .empty-steps { color: var(--muted); font-size: 0.85rem; padding: 0.8rem; border: 1px dashed var(--line); border-radius: 10px; text-align: center; }
 

@@ -40,9 +40,10 @@
     "lengthPrefixBytes": 0,
     "lengthEndian": "LE",
     "stopOnError": true,
+    "portProbeIntervalMs": 750,
     "consoleIp": "",
     "steps": [],
-    "//steps": "Ordered list run after the jb signals ready. Each: {\"type\":\"elf\",\"file\":\"elf/foo.elf\",\"delayMs\":1500,\"enabled\":true} | {\"type\":\"delay\",\"delayMs\":2000} | {\"type\":\"redirect\",\"url\":\"http://...\"}. ELF files live under payloads/elf/ and 'file' is relative to the payloads root."
+    "//steps": "Ordered list run after the jb signals ready. Each step may set waitBeforeMs and waitAfterMs (settle time). Types: {\"type\":\"elf\",\"file\":\"elf/foo.elf\",\"waitAfterMs\":8000,\"waitForPort\":9021,\"waitForPortTimeoutMs\":20000,\"enabled\":true} | {\"type\":\"delay\",\"waitAfterMs\":2000} | {\"type\":\"wait-port\",\"port\":9021,\"timeoutMs\":20000} | {\"type\":\"redirect\",\"url\":\"http://...\"}. ELF files live under payloads/elf/; 'file' is relative to the payloads root."
   },
 
   "//modes": "selective = only overrideHosts resolve to this server, everything else is forwarded upstream (recommended, keeps console internet working). catchall = every A query resolves to this server (only use on an isolated/offline setup)."

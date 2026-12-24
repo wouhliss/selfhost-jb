@@ -38,8 +38,10 @@ put in `payloads/`.
   CORS, and SPA-style `index.html` fallback.
 - **Post-jb payload chain** — after the jailbreak page runs, automatically
   push one or more **ELF payloads** to the console's ELF loader (default
-  `tcp/9021`), in order, with configurable delays. Console IP is auto-detected;
-  progress shows on the TV and in the dashboard. See
+  `tcp/9021`). Put the steps in the **order** you want and set **per-step
+  timings** (wait before / wait after), or make a step **wait until a payload
+  is actually listening on a port** before continuing. Console IP is
+  auto-detected; progress shows on the TV and in the dashboard. See
   [Chaining payloads after the jb](#chaining-payloads-after-the-jb).
 - **Web control panel** — pick the overridden hosts, the resolved IP, and the
   active payload; build the payload chain; see the exact DNS address to enter
@@ -129,15 +131,46 @@ Put the `.elf` (or `.bin`) files under `payloads/elf/` (git-ignored). See
 ### 2. Build the chain
 
 In the dashboard's **Payload chain** panel, add steps in the order they should
-run:
+run and set their timings. Reorder with ↑/↓, toggle each on/off, and remove
+with ✕. Step types:
 
-- **ELF payload** — pick a file from `payloads/elf/`; optional per-step delay.
-- **delay** — wait N ms (e.g. to let a payload settle).
+- **ELF payload** — pick a file from `payloads/elf/`.
+- **delay** — just wait N ms.
+- **wait for port** — block until the console starts listening on a port
+  (up to a timeout), then continue.
 - **redirect** — navigate the console's browser to another URL.
 
-Set the **ELF loader port** (default `9021`), the **delay between payloads**,
-and whether to **stop on the first error**. If your loader expects a 4-byte
-size header instead of a raw stream, switch **Length prefix** to *4-byte size*.
+Every step (except plain *delay*) has two timing fields:
+
+- **wait before (ms)** — pause before the step runs.
+- **wait after (ms)** — settle time after the step. **This is the "this
+  payload has to finish loading before the next one" case** — e.g. a loader or
+  daemon that needs ~8 s to come up.
+
+Set the **ELF loader port** (default `9021`), the default **delay between
+payloads** (used when an ELF step has no explicit *wait after*), and whether to
+**stop on the first error**. If your loader expects a 4-byte size header
+instead of a raw stream, switch **Length prefix** to *4-byte size*.
+
+#### "Load this one first and give it time"
+
+Two ways to make the chain wait for a slow first payload before sending the
+next:
+
+1. **Fixed settle time** — set **wait after** on that ELF step (e.g. `8000`).
+   Simple, but you're guessing how long it takes.
+2. **Wait until it's actually up** (more reliable) — give the ELF step a
+   **wait for port** (the port that payload opens once running) and a timeout,
+   or insert a separate **wait for port** step after it. The chain proceeds the
+   instant the console accepts a connection on that port, and errors out if it
+   never does.
+
+Example order:
+
+```
+1. ELF  loader.elf     wait for port 9021 (≤30s)   ← send, then block until it's listening
+2. ELF  app.elf        wait after 2000ms           ← now push the next payload
+```
 
 ### 3. Make the jb page signal "ready"
 
@@ -204,7 +237,7 @@ Ports 53 and 80 require privileges. Options:
 | `dns.ttl` | TTL (seconds) returned on override answers. |
 | `dns.targetIp` | IP that overridden hosts resolve to. Defaults to the detected LAN IP. |
 | `payload.root` / `payload.active` | Payload directory and the active subfolder. |
-| `chain.steps` | Ordered post-jb steps (`elf` / `delay` / `redirect`). |
+| `chain.steps` | Ordered post-jb steps (`elf` / `delay` / `wait-port` / `redirect`), each with optional `waitBeforeMs` / `waitAfterMs`, and `waitForPort` on `elf`. |
 | `chain.elfPort` | Console ELF loader port (default `9021`). |
 | `chain.interPayloadDelayMs` | Default gap between ELF sends. |
 | `chain.autoSendOnReady` | Start the chain automatically when the jb signals ready. |

@@ -175,6 +175,8 @@ function fmtSize(n) {
   return (n / 1048576).toFixed(1) + " MB";
 }
 
+const num = (v) => (v === "" || v == null ? undefined : Number(v));
+
 function renderSteps() {
   const box = $("#steps");
   box.innerHTML = "";
@@ -185,34 +187,58 @@ function renderSteps() {
     return;
   }
   chainSteps.forEach((s, i) => {
-    const row = el("div", "step" + (s.enabled === false ? " disabled" : ""));
-    let mid = "";
-    if (s.type === "elf") {
-      mid =
-        `<select class="flex" data-k="file">${elfOptions(s.file)}</select>` +
-        `<input class="mini" type="number" min="0" placeholder="delay" data-k="delayMs" value="${s.delayMs ?? ""}" title="delay after (ms)">`;
-    } else if (s.type === "delay") {
-      mid = `<input class="flex" type="number" min="0" data-k="delayMs" value="${s.delayMs ?? 1000}" title="milliseconds">`;
-    } else if (s.type === "redirect") {
-      mid = `<input class="flex" type="text" data-k="url" value="${escapeHtml(s.url || "")}" placeholder="http://…">`;
-    }
-    row.innerHTML =
+    const card = el("div", "step-card" + (s.enabled === false ? " disabled" : ""));
+
+    // Header: order number, type, move/enable/delete controls.
+    const head = el("div", "step-head");
+    head.innerHTML =
       `<span class="grip">${i + 1}</span>` +
       `<span class="type">${s.type}</span>` +
-      mid +
-      `<button data-act="up" title="move up">↑</button>` +
-      `<button data-act="down" title="move down">↓</button>` +
-      `<button data-act="toggle" title="enable/disable">${s.enabled === false ? "○" : "●"}</button>` +
+      `<span class="spacer"></span>` +
+      `<button data-act="up" title="move up" ${i === 0 ? "disabled" : ""}>↑</button>` +
+      `<button data-act="down" title="move down" ${i === chainSteps.length - 1 ? "disabled" : ""}>↓</button>` +
+      `<button data-act="toggle" title="enable/disable">${s.enabled === false ? "○ off" : "● on"}</button>` +
       `<button data-act="del" title="remove">✕</button>`;
+    card.appendChild(head);
 
-    row.querySelectorAll("[data-k]").forEach((inp) => {
+    // Body: the step's main field.
+    const body = el("div", "step-body");
+    if (s.type === "elf") {
+      body.innerHTML =
+        `<label class="f grow">payload<select data-k="file">${elfOptions(s.file)}</select></label>` +
+        `<label class="f">wait for port<input type="number" min="0" data-k="waitForPort" value="${s.waitForPort ?? ""}" placeholder="none"></label>` +
+        `<label class="f">…up to (ms)<input type="number" min="0" data-k="waitForPortTimeoutMs" value="${s.waitForPortTimeoutMs ?? ""}" placeholder="20000"></label>`;
+    } else if (s.type === "delay") {
+      body.innerHTML = `<label class="f grow">wait (ms)<input type="number" min="0" data-k="waitAfterMs" value="${s.waitAfterMs ?? s.delayMs ?? 2000}"></label>`;
+    } else if (s.type === "wait-port") {
+      body.innerHTML =
+        `<label class="f grow">wait until port<input type="number" min="0" data-k="port" value="${s.port ?? ""}" placeholder="9021"></label>` +
+        `<label class="f">timeout (ms)<input type="number" min="0" data-k="timeoutMs" value="${s.timeoutMs ?? ""}" placeholder="20000"></label>`;
+    } else if (s.type === "redirect") {
+      body.innerHTML = `<label class="f grow">url<input type="text" data-k="url" value="${escapeHtml(s.url || "")}" placeholder="http://…"></label>`;
+    }
+    card.appendChild(body);
+
+    // Timing row (before / after) — not shown for delay (its field IS the wait).
+    if (s.type !== "delay") {
+      const timing = el("div", "step-timing");
+      timing.innerHTML =
+        `<label class="f">wait before (ms)<input type="number" min="0" data-k="waitBeforeMs" value="${s.waitBeforeMs ?? ""}" placeholder="0"></label>` +
+        `<label class="f">wait after (ms)<input type="number" min="0" data-k="waitAfterMs" value="${s.waitAfterMs ?? s.delayMs ?? ""}" placeholder="${s.type === "elf" ? "default" : "0"}"></label>`;
+      card.appendChild(timing);
+    }
+
+    // Wire inputs.
+    card.querySelectorAll("[data-k]").forEach((inp) => {
       inp.addEventListener("change", () => {
         const k = inp.getAttribute("data-k");
-        chainSteps[i][k] = inp.type === "number" ? (inp.value === "" ? undefined : Number(inp.value)) : inp.value;
+        chainSteps[i][k] = inp.type === "number" ? num(inp.value) : inp.value;
+        if (k === "waitAfterMs") delete chainSteps[i].delayMs; // drop legacy alias
         chainDirty = true;
+        if (s.enabled === false) renderSteps();
       });
     });
-    row.querySelectorAll("[data-act]").forEach((btn) => {
+    card.querySelectorAll("[data-act]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const act = btn.getAttribute("data-act");
         if (act === "del") chainSteps.splice(i, 1);
@@ -223,7 +249,7 @@ function renderSteps() {
         renderSteps();
       });
     });
-    box.appendChild(row);
+    box.appendChild(card);
   });
 }
 
@@ -231,7 +257,8 @@ document.querySelectorAll("[data-add]").forEach((btn) => {
   btn.addEventListener("click", () => {
     const type = btn.getAttribute("data-add");
     const step = { type, enabled: true };
-    if (type === "delay") step.delayMs = 2000;
+    if (type === "delay") step.waitAfterMs = 2000;
+    if (type === "wait-port") { step.port = state.config.chain?.elfPort || 9021; step.timeoutMs = 20000; }
     if (type === "redirect") step.url = "";
     chainSteps.push(step);
     chainDirty = true;
