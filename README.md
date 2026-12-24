@@ -36,6 +36,15 @@ automatically.
   transparently forwards every other query upstream, so the console keeps full
   internet access and still passes its connection test. A `catchall` mode is
   available for isolated/offline setups.
+- **PlayStation block list** — answers a configurable set of hosts with
+  `NXDOMAIN` so the console can't reach them. The default **cuts the console off
+  from Sony entirely** (updates, downloads, store, sign-in, community, CDNs) —
+  the overridden User's Guide host still works, so the console reaches your
+  payload but nothing else phones home, and in particular it **can't pull a
+  firmware update** (remember: the PS5 **can't be downgraded**). PSN/online play
+  won't work while this DNS is set — expected for an isolated jb host. A narrower
+  "block updates only, keep PSN working" list is documented too. See
+  [Blocking PlayStation servers](#blocking-playstation-servers).
 - **Static payload host** — serves the selected folder from `payloads/` with
   correct MIME types (`.wasm`, `.bin`, images…), `no-store` caching, permissive
   CORS, and SPA-style `index.html` fallback.
@@ -103,6 +112,91 @@ line; a `*.` prefix matches subdomains).
 
 Settings persist to `config/runtime.json` (git-ignored); `config/default.json`
 holds the shipped defaults.
+
+## Blocking PlayStation servers
+
+In **selective** mode, any host in the **block list** is answered with
+`NXDOMAIN` ("no such domain") instead of being forwarded upstream, so the
+console simply can't reach it. Edit the list in the dashboard (**Blocked hosts**,
+one host per line; a `*.` prefix matches subdomains only) or in
+`config/default.json` under `dns.blockHosts`.
+
+### Default: full isolation
+
+The shipped default blocks **every PlayStation / PSN / Sony-account server** —
+updates, downloads, store, sign-in, community, STUN, the web APIs and the Akamai
+CDNs — by listing the apex domains (`playstation.com`, `playstation.net`,
+`playstation.org`, `psndl.net`, which cover all of their subdomains), the
+regional domains (`playstation.com.cn`, `.br`, …), the account-identity and
+cloud/Remote-Play apexes (`sonyentertainmentnetwork.com`, `gaikai.com`,
+`playstation-cloud.net`, `playstation-cloud.com`, legacy `scea.com`) and the
+Sony/Akamai hosts (`ribob01.net`, `sony.akadns.net`, `a192.d.akamai.net`). The
+core of the list mirrors the `domains.all` preset of
+[`luci-app-ps5block`][ps5block]; the extra Sony apexes are the ones the canonical
+[`idlesauce/PS5-Exploit-Host`][idlesauce] blocks by default (any host containing
+`playstation`, `sonyentertainmentnetwork` or `scea`).
+
+If you suspect your console reaches a Sony host that isn't covered, watch the
+dashboard's live request log (or a `pihole -t` / AdGuard query log) while it
+boots, signs in and opens the store, and add any new apex that appears.
+
+The overridden **User's Guide host still works** — `overrideHosts` wins over
+`blockHosts` — so the console reaches your payload while nothing else phones
+home, and in particular it can't pull a firmware update (the PS5 **can't be
+downgraded**).
+
+> **Expected side effect:** because PSN is blocked, the console's **connection
+> test will fail** and online play / the store won't work while this is the
+> console's DNS. That's the point of an isolated jb host. To restore PSN, point
+> the console's DNS back to normal, or empty the block list.
+>
+> This default assumes **only the console** uses this resolver (set it as the
+> console's Primary DNS, not your whole LAN's), since `a192.d.akamai.net` and
+> `sony.akadns.net` are shared Akamai/Sony infrastructure.
+
+### Alternative: block updates only, keep PSN working
+
+If you'd rather leave PSN, the store and online games working and block **only
+firmware updates**, replace the list with the PS5 + PS4 update *download*
+servers. PlayStation update hosts follow
+`<d|f|h><region>01.ps{4,5}.update.playstation.net`:
+
+| prefix | purpose                         | block? |
+| :----: | :------------------------------ | :----: |
+| `d`    | **download** the update image   | **yes**  |
+| `f`    | update **list** / version check | no     |
+| `h`    | release-notes / EULA pages      | no     |
+
+So block `d<region>01.ps5.update.playstation.net` and the PS4 equivalents
+(region = 2 letters: `us`, `eu`, `jp`, `uk`, `au`, `br`, `cn`, `hk`, `kr`,
+`mx`, `ru`, `sa`, `tw`), plus the update CDNs
+`update.playstation.{net,org}.edgesuite.net`. Leave the `f…` update-list servers
+and the parent `update.playstation.net` **reachable** — the PSN connection test
+looks them up, and `NXDOMAIN` there makes it fail with **NW-102312-9**. The
+console then sees an update exists but can't download it, while everything else
+keeps working.
+
+> Precedence: `overrideHosts` wins over `blockHosts` if a name is in both. In
+> **catchall** mode every address lookup already resolves to this server, so the
+> block list isn't consulted.
+
+### References
+
+- [`dyadf/luci-app-ps5block`][ps5block] — OpenWrt package that blocks PS5
+  update servers; source of the domain lists and the `d`/`f`/`h` naming scheme
+  and the NW-102312-9 caveat.
+- [`idlesauce/PS5-Exploit-Host`][idlesauce] — the canonical self-host tool; its
+  `fakedns` redirects `manuals.playstation.net` and blocks PlayStation / Sony
+  domains by default.
+- [`BreadJS/elnino`][elnino] — the bundled WebKit jailbreak chain (firmwares
+  14.00 – 14.42).
+- [Al-Azif's DNS-block FAQ][alazif] — why most published PlayStation blocklists
+  over-block CDNs, and the case for selective blocking.
+
+[ps5block]: https://github.com/dyadf/luci-app-ps5block
+[idlesauce]: https://github.com/idlesauce/PS5-Exploit-Host
+[elnino]: https://github.com/BreadJS/elnino
+[alazif]: https://gist.github.com/Al-Azif/6982e30a9653f48c88d0f5a6a8778d05
 
 ## Payloads
 

@@ -14,7 +14,44 @@
 
     "overrideHosts": [
       "manuals.playstation.net"
-    ]
+    ],
+
+    "blockHosts": [
+      "update.playstation.net",
+      "update.playstation.org.edgesuite.net",
+      "dl.playstation.net",
+      "gst.prod.dl.playstation.net",
+      "community.playstation.net",
+      "net.playstation.net",
+      "ena.net.playstation.net",
+      "post.net.playstation.net",
+      "stun.playstation.net",
+      "km.playstation.net",
+      "api.playstation.com",
+      "feature.api.playstation.com",
+      "playstation.com",
+      "playstation.net",
+      "psndl.net",
+      "playstation.com.cn",
+      "playstation.com.br",
+      "playstation.com.hk",
+      "playstation.com.tw",
+      "playstation.com.mx",
+      "playstation.com.au",
+      "playstation.com.edgesuite.net",
+      "playstation.net.edgesuite.net",
+      "playstation.org",
+      "sonyentertainmentnetwork.com",
+      "gaikai.com",
+      "playstation-cloud.net",
+      "playstation-cloud.com",
+      "scea.com",
+      "ribob01.net",
+      "sony.akadns.net",
+      "a192.d.akamai.net"
+    ],
+
+    "//blockHosts": "Names answered with NXDOMAIN ('no such domain') instead of being forwarded, so the console cannot reach them. Each entry also blocks its subdomains (the apexes playstation.com / playstation.net / psndl.net cover every *.playstation.com / *.playstation.net / *.psndl.net); a '*.' prefix matches subdomains only. Default = ALL PlayStation / PSN / Sony-account servers (updates, downloads, store, sign-in, community, STUN, APIs, CDNs) — including playstation.org, account identity (sonyentertainmentnetwork.com), cloud gaming / Remote Play (gaikai.com, playstation-cloud.net, playstation-cloud.com) and the legacy scea.com — i.e. the console is fully cut off from Sony while this is its DNS. The overridden User's Guide host still works because overrideHosts wins over blockHosts; in catchall mode every address query is overridden so blocking does not apply. Because PSN is blocked, the console's connection test will NOT pass and online play / the store will not work while this DNS is set — that is expected for an isolated jb host; point the console's DNS back to normal (or empty this list) to restore PSN. This list assumes only the console uses this resolver (a192.d.akamai.net / sony.akadns.net are shared Akamai/Sony infrastructure). To keep PSN working and block ONLY firmware updates, replace this list with the PS5+PS4 update DOWNLOAD servers d<region>01.ps{4,5}.update.playstation.net (region = 2 letters, e.g. dus01/deu01/djp01) plus update.playstation.{net,org}.edgesuite.net; leave the f<region>01 update-LIST servers and the parent update.playstation.net reachable, or the connection test fails with NW-102312-9. See the README."
   },
 
   "payload": {
