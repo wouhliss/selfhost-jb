@@ -36,13 +36,15 @@ automatically.
   transparently forwards every other query upstream, so the console keeps full
   internet access and still passes its connection test. A `catchall` mode is
   available for isolated/offline setups.
-- **Update/telemetry block list** — answers a configurable set of hosts with
-  `NXDOMAIN` so the console can't reach them. The default list is the PS5 **and**
-  PS4 system-software **update download servers**, so a jailbreakable console
-  can't quietly pull a firmware update (remember: the PS5 **can't be
-  downgraded**). The update-*list* servers are deliberately left reachable so the
-  console still passes its connection test. See
-  [Blocking system updates](#blocking-system-updates).
+- **PlayStation block list** — answers a configurable set of hosts with
+  `NXDOMAIN` so the console can't reach them. The default **cuts the console off
+  from Sony entirely** (updates, downloads, store, sign-in, community, CDNs) —
+  the overridden User's Guide host still works, so the console reaches your
+  payload but nothing else phones home, and in particular it **can't pull a
+  firmware update** (remember: the PS5 **can't be downgraded**). PSN/online play
+  won't work while this DNS is set — expected for an isolated jb host. A narrower
+  "block updates only, keep PSN working" list is documented too. See
+  [Blocking PlayStation servers](#blocking-playstation-servers).
 - **Static payload host** — serves the selected folder from `payloads/` with
   correct MIME types (`.wasm`, `.bin`, images…), `no-store` caching, permissive
   CORS, and SPA-style `index.html` fallback.
@@ -111,7 +113,7 @@ line; a `*.` prefix matches subdomains).
 Settings persist to `config/runtime.json` (git-ignored); `config/default.json`
 holds the shipped defaults.
 
-## Blocking system updates
+## Blocking PlayStation servers
 
 In **selective** mode, any host in the **block list** is answered with
 `NXDOMAIN` ("no such domain") instead of being forwarded upstream, so the
@@ -119,34 +121,57 @@ console simply can't reach it. Edit the list in the dashboard (**Blocked hosts**
 one host per line; a `*.` prefix matches subdomains only) or in
 `config/default.json` under `dns.blockHosts`.
 
-The shipped default blocks the **PS5 and PS4 system-software update *download*
-servers** — the hosts the console fetches a firmware image from:
+### Default: full isolation
 
-```
-d<region>01.ps5.update.playstation.net
-d<region>01.ps4.update.playstation.net
-update.playstation.{net,org}.edgesuite.net   (Akamai update CDNs)
-```
+The shipped default blocks **every PlayStation / PSN server** — updates,
+downloads, store, sign-in, community, STUN, the web APIs and the Akamai CDNs —
+by listing the apex domains (`playstation.com`, `playstation.net`, `psndl.net`,
+which cover all of their subdomains), the regional domains
+(`playstation.com.cn`, `.br`, …) and the shared Sony/Akamai hosts
+(`ribob01.net`, `sony.akadns.net`, `a192.d.akamai.net`). The list mirrors the
+`domains.all` preset of [`luci-app-ps5block`][ps5block].
 
-PlayStation update hosts follow `<d|f|h><region>01.ps{4,5}.update.playstation.net`:
+The overridden **User's Guide host still works** — `overrideHosts` wins over
+`blockHosts` — so the console reaches your payload while nothing else phones
+home, and in particular it can't pull a firmware update (the PS5 **can't be
+downgraded**).
 
-| prefix | purpose                         | blocked? |
-| :----: | :------------------------------ | :------: |
+> **Expected side effect:** because PSN is blocked, the console's **connection
+> test will fail** and online play / the store won't work while this is the
+> console's DNS. That's the point of an isolated jb host. To restore PSN, point
+> the console's DNS back to normal, or empty the block list.
+>
+> This default assumes **only the console** uses this resolver (set it as the
+> console's Primary DNS, not your whole LAN's), since `a192.d.akamai.net` and
+> `sony.akadns.net` are shared Akamai/Sony infrastructure.
+
+### Alternative: block updates only, keep PSN working
+
+If you'd rather leave PSN, the store and online games working and block **only
+firmware updates**, replace the list with the PS5 + PS4 update *download*
+servers. PlayStation update hosts follow
+`<d|f|h><region>01.ps{4,5}.update.playstation.net`:
+
+| prefix | purpose                         | block? |
+| :----: | :------------------------------ | :----: |
 | `d`    | **download** the update image   | **yes**  |
-| `f`    | update **list** / version check | **no**   |
-| `h`    | release-notes / EULA pages      | no       |
+| `f`    | update **list** / version check | no     |
+| `h`    | release-notes / EULA pages      | no     |
 
-The `f…` update-list servers are left reachable **on purpose**: the console
-looks them up during its PSN connection test, and returning `NXDOMAIN` there
-makes the test fail with **NW-102312-9**. For the same reason the parent
-`update.playstation.net` is *not* in the list. The result: the console can see
-that an update exists but can't download it, while PSN, the store and online
-games keep working. Clear the block list entirely (empty the field) if you'd
-rather forward everything.
+So block `d<region>01.ps5.update.playstation.net` and the PS4 equivalents
+(region = 2 letters: `us`, `eu`, `jp`, `uk`, `au`, `br`, `cn`, `hk`, `kr`,
+`mx`, `ru`, `sa`, `tw`), plus the update CDNs
+`update.playstation.{net,org}.edgesuite.net`. Leave the `f…` update-list servers
+and the parent `update.playstation.net` **reachable** — the PSN connection test
+looks them up, and `NXDOMAIN` there makes it fail with **NW-102312-9**. The
+console then sees an update exists but can't download it, while everything else
+keeps working.
 
 > Precedence: `overrideHosts` wins over `blockHosts` if a name is in both. In
 > **catchall** mode every address lookup already resolves to this server, so the
 > block list isn't consulted.
+
+[ps5block]: https://github.com/dyadf/luci-app-ps5block
 
 ## Payloads
 
