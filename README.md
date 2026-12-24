@@ -123,13 +123,22 @@ one host per line; a `*.` prefix matches subdomains only) or in
 
 ### Default: full isolation
 
-The shipped default blocks **every PlayStation / PSN server** — updates,
-downloads, store, sign-in, community, STUN, the web APIs and the Akamai CDNs —
-by listing the apex domains (`playstation.com`, `playstation.net`, `psndl.net`,
-which cover all of their subdomains), the regional domains
-(`playstation.com.cn`, `.br`, …) and the shared Sony/Akamai hosts
-(`ribob01.net`, `sony.akadns.net`, `a192.d.akamai.net`). The list mirrors the
-`domains.all` preset of [`luci-app-ps5block`][ps5block].
+The shipped default blocks **every PlayStation / PSN / Sony-account server** —
+updates, downloads, store, sign-in, community, STUN, the web APIs and the Akamai
+CDNs — by listing the apex domains (`playstation.com`, `playstation.net`,
+`playstation.org`, `psndl.net`, which cover all of their subdomains), the
+regional domains (`playstation.com.cn`, `.br`, …), the account-identity and
+cloud/Remote-Play apexes (`sonyentertainmentnetwork.com`, `gaikai.com`,
+`playstation-cloud.net`, `playstation-cloud.com`, legacy `scea.com`) and the
+Sony/Akamai hosts (`ribob01.net`, `sony.akadns.net`, `a192.d.akamai.net`). The
+core of the list mirrors the `domains.all` preset of
+[`luci-app-ps5block`][ps5block]; the extra Sony apexes are the ones the canonical
+[`idlesauce/PS5-Exploit-Host`][idlesauce] blocks by default (any host containing
+`playstation`, `sonyentertainmentnetwork` or `scea`).
+
+If you suspect your console reaches a Sony host that isn't covered, watch the
+dashboard's live request log (or a `pihole -t` / AdGuard query log) while it
+boots, signs in and opens the store, and add any new apex that appears.
 
 The overridden **User's Guide host still works** — `overrideHosts` wins over
 `blockHosts` — so the console reaches your payload while nothing else phones
@@ -171,7 +180,23 @@ keeps working.
 > **catchall** mode every address lookup already resolves to this server, so the
 > block list isn't consulted.
 
+### References
+
+- [`dyadf/luci-app-ps5block`][ps5block] — OpenWrt package that blocks PS5
+  update servers; source of the domain lists and the `d`/`f`/`h` naming scheme
+  and the NW-102312-9 caveat.
+- [`idlesauce/PS5-Exploit-Host`][idlesauce] — the canonical self-host tool; its
+  `fakedns` redirects `manuals.playstation.net` and blocks PlayStation / Sony
+  domains by default.
+- [`BreadJS/elnino`][elnino] — the bundled WebKit jailbreak chain (firmwares
+  14.00 – 14.42).
+- [Al-Azif's DNS-block FAQ][alazif] — why most published PlayStation blocklists
+  over-block CDNs, and the case for selective blocking.
+
 [ps5block]: https://github.com/dyadf/luci-app-ps5block
+[idlesauce]: https://github.com/idlesauce/PS5-Exploit-Host
+[elnino]: https://github.com/BreadJS/elnino
+[alazif]: https://gist.github.com/Al-Azif/6982e30a9653f48c88d0f5a6a8778d05
 
 ## Payloads
 
