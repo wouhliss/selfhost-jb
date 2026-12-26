@@ -56,9 +56,10 @@ automatically.
   auto-detected; progress shows on the TV and in the dashboard. See
   [Chaining payloads after the jb](#chaining-payloads-after-the-jb).
 - **Web control panel** — pick the overridden hosts, the resolved IP, and the
-  active payload; build the payload chain; see the exact DNS address to enter
-  on the console; and watch a **live request log** (every DNS hit and HTTP
-  request, with User-Agent) to confirm the console connected.
+  active payload; **upload ELF payloads**; build the payload chain; see the
+  exact DNS address to enter on the console; and watch a **live request log**
+  (every DNS hit and HTTP request, with User-Agent) to confirm the console
+  connected.
 - **Zero dependencies** — pure Node.js (≥18). No `npm install` needed.
 
 ## Requirements
@@ -240,8 +241,15 @@ app automates that second stage.
 
 ### 1. Add your ELF payloads
 
-Put the `.elf` (or `.bin`) files under `payloads/elf/` (git-ignored). See
-[`payloads/elf/README.md`](payloads/elf/README.md).
+Two ways:
+
+- **From the dashboard:** in the **Payload chain** panel click **⬆ Upload ELF…**
+  and pick a `.elf`/`.bin`. It's saved into `payloads/elf/` and appears in the
+  step pickers right away (max 64 MB).
+- **By hand:** drop the `.elf` (or `.bin`) files into `payloads/elf/`
+  (git-ignored).
+
+See [`payloads/elf/README.md`](payloads/elf/README.md).
 
 ### 2. Build the chain
 

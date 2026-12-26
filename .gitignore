@@ -9,5 +9,6 @@ npm-debug.log*
 # User-supplied payloads (keep the folders + READMEs, ignore binaries)
 payloads/elf/*.elf
 payloads/elf/*.bin
+payloads/elf/*.part
 # Ship the default payload manager
 !payloads/elf/pldmgr_v0.6.6.elf
