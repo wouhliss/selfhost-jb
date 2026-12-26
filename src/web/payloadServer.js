@@ -171,6 +171,12 @@ export class PayloadServer {
       urlPath = "/";
     }
 
+    // The PS5 User's Guide opens the overridden host under a localized path
+    // prefix, e.g. /document/<lang>/ps5/ (fr, en, ...). Strip that prefix so
+    // the page and its RELATIVE assets (styles.css, src/main.js, ...) resolve
+    // against the payload root instead of 404ing one level deep.
+    urlPath = urlPath.replace(/^\/document\/[^/]+\/ps5(?=\/|$)/, "") || "/";
+
     this.lastConsoleIp = clientIp(req);
 
     logger.hit("web", `${req.method} ${host}${req.url}`, {
