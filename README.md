@@ -26,7 +26,7 @@ automatically.
 │         │   HTTPS GET /  (User's Guide opens)        │  Web  (tcp/443)  │
 │         │ ────────────────────────────────────────▶ │  serves payload  │
 │         │ ◀────  your page (self-signed TLS)  ────── │  (self-signed)   │
-└─────────┘                                            │  Admin (tcp/8080)│
+└─────────┘                                            │  Admin (tcp/8053)│
    normal internet ◀── forwarded to upstream DNS ────▶ └──────────────────┘
 ```
 
@@ -86,7 +86,7 @@ On start it prints a banner with the **IP to set as the console's Primary DNS**
 and the **admin dashboard URL**. Open the dashboard:
 
 ```
-http://<server-ip>:8080
+http://<server-ip>:8053
 ```
 
 ### Point the console at it
@@ -338,7 +338,7 @@ Ports 53 and 443 require privileges. Options:
   which sets `AmbientCapabilities=CAP_NET_BIND_SERVICE`.
 - **Custom ports / testing:** set env vars to use unprivileged ports:
   ```bash
-  SHJB_DNS_PORT=5353 SHJB_WEB_PORT=8080 SHJB_ADMIN_PORT=8081 npm start
+  SHJB_DNS_PORT=5353 SHJB_WEB_PORT=8443 SHJB_ADMIN_PORT=8053 npm start
   ```
   (The console can only be pointed at DNS port 53, so custom ports are for
   local testing. `SHJB_TARGET_IP` and `SHJB_HOST` are also honoured.)

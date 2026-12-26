@@ -18,7 +18,7 @@ payloads/
 
 1. Create a new folder, e.g. `payloads/my-payload/`.
 2. Put an `index.html` (and any `.js`, `.wasm`, assets) inside it.
-3. Open the admin dashboard (`http://<server-ip>:8080`), pick it under
+3. Open the admin dashboard (`http://<server-ip>:8053`), pick it under
    **Active payload**, and save.
 
 Requests are served with `Cache-Control: no-store` and
