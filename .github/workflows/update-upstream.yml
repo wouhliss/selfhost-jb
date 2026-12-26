@@ -1,0 +1,74 @@
+name: Update upstream
+
+# Keeps the served payload up to date with its upstreams:
+#   * ElNino page  — github.com/eymenhuda/elnino (default branch)
+#   * Payload Mgr  — github.com/itsPLK/ps5-payload-manager (latest release)
+# Runs tools/sync-upstream.mjs and, if anything changed, opens/updates a PR for
+# review (never pushes straight to the default branch).
+
+on:
+  schedule:
+    - cron: "17 5 * * *" # daily, ~05:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: update-upstream
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Sync upstreams
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node tools/sync-upstream.mjs
+
+      - name: Open or update PR if anything changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No upstream changes — nothing to do."
+            exit 0
+          fi
+
+          BRANCH="bot/upstream-sync"
+          BASE="${GITHUB_REF_NAME}"
+          PMV="$(cat payloads/default/pldmgr.version 2>/dev/null || echo 'unknown')"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          git commit -m "chore: sync ElNino fork + Payload Manager from upstream" \
+                     -m "Payload Manager: ${PMV}"
+          git push -f origin "$BRANCH"
+
+          if gh pr view "$BRANCH" --json state --jq .state 2>/dev/null | grep -q OPEN; then
+            echo "PR already open for ${BRANCH}; branch updated."
+          else
+            gh pr create \
+              --base "$BASE" \
+              --head "$BRANCH" \
+              --title "Sync ElNino fork + Payload Manager from upstream" \
+              --body "Automated upstream sync via \`tools/sync-upstream.mjs\`.
+
+          - ElNino page: \`eymenhuda/elnino\` (default branch)
+          - Payload Manager: \`${PMV}\`
+
+          Review and merge to publish. If the sync step failed on a patch anchor, an upstream changed a region this project customizes — update \`tools/sync-upstream.mjs\`."
+          fi

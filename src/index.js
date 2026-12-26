@@ -12,17 +12,14 @@ import { lanAddresses } from "./util/net.js";
 import { DnsServer } from "./dns/server.js";
 import { PayloadServer } from "./web/payloadServer.js";
 import { AdminServer } from "./web/adminServer.js";
-import { ChainOrchestrator } from "./chain/orchestrator.js";
 
 async function main() {
-  const orchestrator = new ChainOrchestrator(config);
   const dnsServer = new DnsServer(config);
-  const payloadServer = new PayloadServer(config, orchestrator);
+  const payloadServer = new PayloadServer(config);
   const adminServer = new AdminServer({
     configStore: config,
     dnsServer,
     payloadServer,
-    orchestrator,
   });
 
   const cfg = config.get();
@@ -71,8 +68,6 @@ function printBanner(ip, cfg) {
   console.log(`│  Overriding:       ${cfg.dns.overrideHosts.join(", ") || "(none)"}`.slice(0, 55).padEnd(55) + "│");
   const blockCount = (cfg.dns.blockHosts || []).length;
   console.log(`│  Blocking:         ${blockCount} host(s) -> NXDOMAIN`.slice(0, 55).padEnd(55) + "│");
-  const chainSteps = (cfg.chain?.steps || []).filter((s) => s.enabled !== false).length;
-  console.log(`│  Payload chain:    ${chainSteps} step(s) after jb -> port ${cfg.chain?.elfPort ?? 9021}`.slice(0, 55).padEnd(55) + "│");
   console.log(`└${line}┘\n`);
 }
 

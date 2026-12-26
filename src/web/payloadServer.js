@@ -10,7 +10,6 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { logger } from "../util/logger.js";
-import { AUTOCHAIN_JS } from "../chain/clientScript.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.resolve(__dirname, "..", "..");
@@ -104,9 +103,8 @@ const MIME = {
 };
 
 export class PayloadServer {
-  constructor(configStore, orchestrator = null) {
+  constructor(configStore) {
     this.configStore = configStore;
-    this.orchestrator = orchestrator;
     this.server = null;
     this.stats = { requests: 0 };
     this.lastConsoleIp = null;
@@ -116,91 +114,9 @@ export class PayloadServer {
     return this.configStore.get();
   }
 
-  get chainCfg() {
-    return this.cfg.chain || { readyPath: "/__chain/ready" };
-  }
-
   activeDir() {
     const { payload } = this.cfg;
     return path.resolve(PROJECT_ROOT, payload.root, payload.active);
-  }
-
-  // ---- Chain control plane ------------------------------------------------
-
-  handleChain(urlPath, req, res) {
-    const chain = this.chainCfg;
-
-    // Drop-in browser script.
-    if (urlPath === "/__chain/autochain.js") {
-      res.writeHead(200, {
-        "Content-Type": MIME[".js"],
-        "Cache-Control": "no-store",
-        "Access-Control-Allow-Origin": "*",
-      });
-      return res.end(AUTOCHAIN_JS);
-    }
-
-    // jb -> host: "I'm done, the ELF loader is up". Kick off the chain.
-    if (urlPath === chain.readyPath || urlPath === "/__chain/ready") {
-      const ip = chain.consoleIp || clientIp(req);
-      logger.info("chain", `console ${ip} signalled ready`);
-      if (!chain.enabled) {
-        return this.sendJson(res, 200, { ok: true, enabled: false });
-      }
-      let status = null;
-      if (chain.autoSendOnReady && this.orchestrator) {
-        status = this.orchestrator.run(ip);
-      }
-      return this.sendJson(res, 200, {
-        ok: true,
-        enabled: true,
-        consoleIp: ip,
-        started: !!(chain.autoSendOnReady && this.orchestrator),
-        status,
-      });
-    }
-
-    // Manual trigger (browser or admin), optional ?ip=.
-    if (urlPath === "/__chain/run" && this.orchestrator) {
-      const q = new URL(req.url, "http://x").searchParams;
-      const ip = q.get("ip") || chain.consoleIp || clientIp(req);
-      const status = this.orchestrator.run(ip, { manual: true });
-      return this.sendJson(res, 200, { ok: true, status });
-    }
-
-    if (urlPath === "/__chain/status" && this.orchestrator) {
-      return this.sendJson(res, 200, this.orchestrator.status());
-    }
-
-    // Server-sent progress feed.
-    if (urlPath === "/__chain/events" && this.orchestrator) {
-      res.writeHead(200, {
-        "Content-Type": "text/event-stream",
-        "Cache-Control": "no-cache",
-        Connection: "keep-alive",
-        "Access-Control-Allow-Origin": "*",
-      });
-      res.write(`data: ${JSON.stringify(this.orchestrator.status())}\n\n`);
-      const onProgress = (s) => res.write(`data: ${JSON.stringify(s)}\n\n`);
-      this.orchestrator.on("progress", onProgress);
-      const ping = setInterval(() => res.write(": ping\n\n"), 15000);
-      req.on("close", () => {
-        clearInterval(ping);
-        this.orchestrator.off("progress", onProgress);
-      });
-      return;
-    }
-
-    return this.sendJson(res, 404, { ok: false, error: "unknown chain route" });
-  }
-
-  sendJson(res, code, obj) {
-    res.writeHead(code, {
-      "Content-Type": MIME[".json"],
-      "Cache-Control": "no-store",
-      "Access-Control-Allow-Origin": "*",
-    });
-    res.end(JSON.stringify(obj));
   }
 
   start() {
@@ -263,11 +179,6 @@ export class PayloadServer {
       ua: req.headers["user-agent"] || "",
       path: req.url,
     });
-
-    // Chain control plane (served on the same host the console talks to).
-    if (urlPath.startsWith("/__chain/") || urlPath === this.chainCfg.readyPath) {
-      return this.handleChain(urlPath, req, res);
-    }
 
     const baseDir = this.activeDir();
     let rel = path.normalize(urlPath).replace(/^(\.\.(\/|\\|$))+/, "");

@@ -12,11 +12,13 @@ the loop.
 
 Out of the box it ships the
 [**ElNino**](https://github.com/BreadJS/elnino) PS5 jailbreak chain
-(by **BreadJS**, **Ascend** & **GK1899**) as the default payload — supporting
-firmwares **14.00 – 14.42** via the FontRanges WebKit exploit. After the
-jailbreak succeeds, the built-in **payload chain** pushes the **Payload
-Manager** (and any other ELFs you configure) to the console's ELF loader
-automatically.
+(by **BreadJS**, **Ascend** & **GK1899**) as the default payload — specifically
+[**eymenhuda's fork**](https://github.com/eymenhuda/elnino) (speed & UI tweaks),
+supporting firmwares **14.00 – 14.42** via the FontRanges WebKit exploit. After
+the jailbreak succeeds, the page hands off to the **PS5 Payload Manager**
+([itsPLK](https://github.com/itsPLK/ps5-payload-manager)), served by this same
+app, which then loads whatever payloads you want. A scheduled GitHub Action
+keeps both the fork and the Payload Manager current with upstream.
 
 ```
 ┌─────────┐   DNS: what is manuals.playstation.net?   ┌──────────────────┐
@@ -48,18 +50,18 @@ automatically.
 - **Static payload host** — serves the selected folder from `payloads/` with
   correct MIME types (`.wasm`, `.bin`, images…), `no-store` caching, permissive
   CORS, and SPA-style `index.html` fallback.
-- **Post-jb payload chain** — after the jailbreak page runs, automatically
-  push one or more **ELF payloads** to the console's ELF loader (default
-  `tcp/9021`). Put the steps in the **order** you want and set **per-step
-  timings** (wait before / wait after), or make a step **wait until a payload
-  is actually listening on a port** before continuing. Console IP is
-  auto-detected; progress shows on the TV and in the dashboard. See
-  [Chaining payloads after the jb](#chaining-payloads-after-the-jb).
-- **Web control panel** — pick the overridden hosts, the resolved IP, and the
-  active payload; **upload ELF payloads**; build the payload chain; see the
-  exact DNS address to enter on the console; and watch a **live request log**
-  (every DNS hit and HTTP request, with User-Agent) to confirm the console
-  connected.
+- **Payload Manager handoff** — after the jailbreak succeeds, the page hands off
+  to the **PS5 Payload Manager** ELF, served by this app over HTTPS at
+  `/pldmgr.elf`, so you can load any further payloads from Payload Manager's own
+  UI. Nothing is fetched from the internet. See
+  [Payload Manager handoff](#payload-manager-handoff).
+- **Self-updating** — `npm run sync` (and a scheduled GitHub Action) refresh the
+  bundled ElNino fork and Payload Manager from their upstreams, re-applying the
+  self-hosting tweaks automatically. See [Staying up to date](#staying-up-to-date).
+- **Web control panel** — pick the overridden hosts, the resolved IP and the
+  active payload; see the exact DNS address to enter on the console; and watch a
+  **live request log** (every DNS hit and HTTP request, with User-Agent) to
+  confirm the console connected.
 - **Zero dependencies** — pure Node.js (≥18). No `npm install` needed.
 
 ## Requirements
@@ -219,122 +221,75 @@ keeps working.
 
 Drop your content in a folder under `payloads/` and select it in the
 dashboard. See [`payloads/README.md`](payloads/README.md). The project ships
-the **ElNino** jailbreak chain in `payloads/default/` and the **Payload
-Manager v0.6.6** ELF in `payloads/elf/`. Add more ELF payloads to
-`payloads/elf/` and configure the chain order in the dashboard.
+the **ElNino** jailbreak page (the [eymenhuda fork][elnino-fork]) in
+`payloads/default/`, together with the **PS5 Payload Manager** ELF it hands off
+to, served at `payloads/default/pldmgr.elf`. Both are refreshed from upstream by
+[`npm run sync`](#staying-up-to-date).
 
-## Chaining payloads after the jb
+[elnino-fork]: https://github.com/eymenhuda/elnino
 
-The flow a PS5 host usually needs is **two stages**: first the browser page
-runs the WebKit + kernel exploit (the "jb"), then — once the console's **ELF
-loader** is listening — one or more **ELF payloads** are pushed to it. This
-app automates that second stage.
+## Payload Manager handoff
 
-```
- ┌── stage 1 ──────────────┐     ┌── stage 2 (the chain) ───────────────────┐
- │ console loads jb page   │     │ host → console ELF loader (tcp/9021)      │
- │ WebKit + kernel exploit │ ──▶ │ ELF #1 ─(delay)─ ELF #2 ─(delay)─ …       │
- │ ELF loader comes up     │     │ (ordered, with configurable gaps)         │
- └─────────────────────────┘     └───────────────────────────────────────────┘
-        signals "ready" ──────────────┘
-```
-
-### 1. Add your ELF payloads
-
-Two ways:
-
-- **From the dashboard:** in the **Payload chain** panel click **⬆ Upload ELF…**
-  and pick a `.elf`/`.bin`. It's saved into `payloads/elf/` and appears in the
-  step pickers right away (max 64 MB).
-- **By hand:** drop the `.elf` (or `.bin`) files into `payloads/elf/`
-  (git-ignored).
-
-See [`payloads/elf/README.md`](payloads/elf/README.md).
-
-### 2. Build the chain
-
-In the dashboard's **Payload chain** panel, add steps in the order they should
-run and set their timings. Reorder with ↑/↓, toggle each on/off, and remove
-with ✕. Step types:
-
-- **ELF payload** — pick a file from `payloads/elf/`.
-- **delay** — just wait N ms.
-- **wait for port** — block until the console starts listening on a port
-  (up to a timeout), then continue.
-- **redirect** — navigate the console's browser to another URL.
-
-Every step (except plain *delay*) has two timing fields:
-
-- **wait before (ms)** — pause before the step runs.
-- **wait after (ms)** — settle time after the step. **This is the "this
-  payload has to finish loading before the next one" case** — e.g. a loader or
-  daemon that needs ~8 s to come up.
-
-Set the **ELF loader port** (default `9021`), the default **delay between
-payloads** (used when an ELF step has no explicit *wait after*), and whether to
-**stop on the first error**. If your loader expects a 4-byte size header
-instead of a raw stream, switch **Length prefix** to *4-byte size*.
-
-#### "Load this one first and give it time"
-
-Two ways to make the chain wait for a slow first payload before sending the
-next:
-
-1. **Fixed settle time** — set **wait after** on that ELF step (e.g. `8000`).
-   Simple, but you're guessing how long it takes.
-2. **Wait until it's actually up** (more reliable) — give the ELF step a
-   **wait for port** (the port that payload opens once running) and a timeout,
-   or insert a separate **wait for port** step after it. The chain proceeds the
-   instant the console accepts a connection on that port, and errors out if it
-   never does.
-
-Example order:
+A PS5 host needs **two stages**: the browser page runs the WebKit + kernel
+exploit (the "jb"), then — once the console's **ELF loader** (`elfldr`,
+`tcp/9021`) is up — an ELF is loaded into it. ElNino does stage 1 and brings up
+`elfldr`; this app hands stage 2 to the **PS5 Payload Manager**.
 
 ```
-1. ELF  loader.elf     wait for port 9021 (≤30s)   ← send, then block until it's listening
-2. ELF  app.elf        wait after 2000ms           ← now push the next payload
+ ┌── stage 1 (ElNino page) ─┐     ┌── stage 2 (Payload Manager) ─────────────┐
+ │ WebKit + kernel exploit  │ ──▶ │ page navigates elfldr (127.0.0.1:9021)   │
+ │ elfldr comes up on 9021  │     │ to /pldmgr.elf → Payload Manager opens   │
+ └──────────────────────────┘     └──────────────────────────────────────────┘
 ```
 
-### 3. Make the jb page signal "ready"
+When the jailbreak succeeds, the page navigates `elfldr`'s `?uri=` endpoint at
+`http://127.0.0.1:9021/?uri=<url>`, pointing it at the Payload Manager ELF this
+app serves at **`/pldmgr.elf`** — the page's own HTTPS origin (the
+`manuals.playstation.net` override). `elfldr` downloads and spawns it, Payload
+Manager comes up on the TV, and from there you load whatever payloads you want
+from a PC or USB. Every file — the ELF included — comes from this host; nothing
+is fetched from the internet.
 
-The host only pushes the chain once the jb says the ELF loader is up. Add the
-drop-in script to the **end** of your jb page:
+**URL switches** (append to the User's Guide URL, or when testing in a browser):
 
-```html
-<script src="/__chain/autochain.js" data-ready-after="2500"></script>
+| Parameter | Effect |
+| :--- | :--- |
+| `?nopld=1` | Stop after the jailbreak; stay on the result page. |
+| `?plddelay=<ms>` | Wait this long before the handoff (default 500 ms, 0–60000). |
+| `?pld=<url>` | Load a different ELF instead of `/pldmgr.elf`. |
+
+(The ElNino fork's own timing switches — `?timing=0`, `?wait=`, `?spin=`,
+`?gpuwait=` — still apply; see the [fork README][elnino-fork].)
+
+## Staying up to date
+
+The served page and the Payload Manager ELF are vendored from upstream and kept
+current automatically:
+
+```bash
+npm run sync        # = node tools/sync-upstream.mjs
 ```
 
-- `data-ready-after="<ms>"` signals ready that many ms after the page loads.
-- Or omit it and call `SelfhostChain.ready()` from your own code at the exact
-  moment the exploit has finished and the loader is listening (more reliable).
+This:
 
-The script also shows a live progress overlay on the TV. The shipped
-**ElNino** default page already includes it and calls `SelfhostChain.ready()`
-automatically when the jailbreak succeeds — the chain fires end-to-end
-with no extra setup.
+1. Clones the [ElNino fork][elnino-fork] (default branch) and copies its page
+   into `payloads/default/` verbatim (line endings normalised to LF).
+2. Re-applies this project's two tweaks: the page loads only from this host (no
+   GitHub fallback), and after the jb it hands off to `/pldmgr.elf` on this
+   origin (instead of the fork's GitHub-hosted Payload Manager URL).
+3. Downloads the latest **Payload Manager** release from
+   [itsPLK/ps5-payload-manager][pldmgr] to `payloads/default/pldmgr.elf` and
+   records the version in `payloads/default/pldmgr.version`.
 
-### Manual / testing
+If an upstream changes one of the two regions the script patches, the sync
+**fails loudly** instead of shipping a broken page — update the anchors in
+`tools/sync-upstream.mjs`.
 
-Press **Run chain now** in the dashboard (optionally typing a console IP) to
-push the chain on demand — handy for re-sending a payload without reloading the
-jb page. The console IP is otherwise detected automatically from the request
-that signalled ready.
+A scheduled GitHub Action (`.github/workflows/update-upstream.yml`) runs this
+daily and, when anything changed, opens a pull request for review rather than
+pushing to the default branch.
 
-### Chain endpoints (served on the payload host, HTTPS port 443)
-
-| Path | Purpose |
-| --- | --- |
-| `POST /__chain/ready` | jb → host: loader is up; starts the chain (if `autoSendOnReady`). |
-| `GET /__chain/autochain.js` | the drop-in browser script. |
-| `GET /__chain/status` | current chain state (JSON). |
-| `GET /__chain/events` | live progress (SSE). |
-| `GET /__chain/run?ip=` | manual trigger. |
-
-### Wire format note
-
-Default is **raw ELF streamed until the socket closes**, which matches common
-PS5 ELF loaders (e.g. ps5-payload-dev `elfldr`). Use the 4-byte length prefix
-only if your loader expects one.
+[pldmgr]: https://github.com/itsPLK/ps5-payload-manager
 
 ## Running without root
 
@@ -392,12 +347,7 @@ also binds the web + admin servers to that IP.)
 | `dns.ttl` | TTL (seconds) returned on override answers. |
 | `dns.targetIp` | IP that overridden hosts resolve to. Defaults to the detected LAN IP. |
 | `payload.root` / `payload.active` | Payload directory and the active subfolder. |
-| `chain.steps` | Ordered post-jb steps (`elf` / `delay` / `wait-port` / `redirect`), each with optional `waitBeforeMs` / `waitAfterMs`, and `waitForPort` on `elf`. |
-| `chain.elfPort` | Console ELF loader port (default `9021`). |
-| `chain.interPayloadDelayMs` | Default gap between ELF sends. |
-| `chain.autoSendOnReady` | Start the chain automatically when the jb signals ready. |
-| `chain.lengthPrefixBytes` | `0` = raw stream, `4` = send a 32-bit size header first. |
-| `chain.consoleIp` | Force a console IP instead of auto-detecting it. |
+| `payload.tls.*` | Self-signed cert paths and `autoGenerate` for the HTTPS payload host. |
 | `*.port` / `*.host` | Listen ports/addresses for DNS, payload and admin servers. |
 
 ## How it works
@@ -406,14 +356,13 @@ also binds the web + admin servers to that IP.)
   override vs forward, builds an A answer (or AAAA NODATA, so clients fall back
   to IPv4) for overridden names, and relays everything else to an upstream
   resolver verbatim.
-- `src/web/payloadServer.js` — the static host the console reaches, plus the
-  `/__chain/*` control plane.
-- `src/chain/` — the post-jb chain: `elfSender.js` (TCP push to the ELF
-  loader), `orchestrator.js` (runs the ordered steps), `clientScript.js` (the
-  drop-in browser script).
+- `src/web/payloadServer.js` — the static HTTPS host the console reaches; it
+  also serves the Payload Manager ELF at `/pldmgr.elf`.
+- `tools/sync-upstream.mjs` — vendors the ElNino fork + Payload Manager from
+  upstream and re-applies the self-hosting tweaks (run by `npm run sync` and the
+  update workflow).
 - `src/web/adminServer.js` + `public/` — the dashboard and its JSON API
-  (`/api/state`, `/api/config`, `/api/restart`, `/api/logs/stream`,
-  `/api/chain/*`).
+  (`/api/state`, `/api/config`, `/api/restart`, `/api/logs/stream`).
 
 ## Scope & responsible use
 
