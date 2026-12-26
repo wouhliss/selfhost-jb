@@ -1,5 +1,5 @@
 {
-  "//": "Edit via the admin UI (http://<server-ip>:8080) or by hand. Changes are persisted to config/runtime.json.",
+  "//": "Edit via the admin UI (http://<server-ip>:8053) or by hand. Changes are persisted to config/runtime.json.",
 
   "dns": {
     "enabled": true,
@@ -73,7 +73,7 @@
   "admin": {
     "enabled": true,
     "host": "0.0.0.0",
-    "port": 8080
+    "port": 8053
   },
 
   "chain": {

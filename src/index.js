@@ -3,8 +3,8 @@
 //
 // Starts three services:
 //   * DNS   (udp/53)  — overrides the User's Guide host, forwards the rest.
-//   * Web   (tcp/80)  — serves the active payload to the console.
-//   * Admin (tcp/8080)— dashboard to configure everything and watch requests.
+//   * Web   (tcp/443) — serves the active payload to the console over HTTPS.
+//   * Admin (tcp/8053)— dashboard to configure everything and watch requests.
 
 import { config } from "./util/config.js";
 import { logger } from "./util/logger.js";
