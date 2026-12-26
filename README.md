@@ -23,9 +23,9 @@ automatically.
 │  PS5    │ ────────────────────────────────────────▶ │  selfhost-jb     │
 │ (WebKit)│ ◀──────────  it's 192.168.x.y  ────────── │  DNS  (udp/53)   │
 │         │                                            │                  │
-│         │   HTTP GET /  (User's Guide opens)         │  Web  (tcp/80)   │
+│         │   HTTPS GET /  (User's Guide opens)        │  Web  (tcp/443)  │
 │         │ ────────────────────────────────────────▶ │  serves payload  │
-│         │ ◀──────────  your page  ───────────────── │                  │
+│         │ ◀────  your page (self-signed TLS)  ────── │  (self-signed)   │
 └─────────┘                                            │  Admin (tcp/8080)│
    normal internet ◀── forwarded to upstream DNS ────▶ └──────────────────┘
 ```
@@ -66,15 +66,17 @@ automatically.
 - A machine on the **same LAN** as the console (a mini-PC, NAS, Raspberry Pi,
   your laptop…).
 - **Node.js 18+**.
-- The machine must accept inbound **udp/53** and **tcp/80** (open the firewall).
-- Ports 53 and 80 are privileged — see [Running without root](#running-without-root).
+- The machine must accept inbound **udp/53** and **tcp/443** (open the firewall).
+- `openssl` on `PATH` (used once to generate the payload host's self-signed
+  TLS cert; or supply your own — see [Configuring the override host](#configuring-the-override-host)).
+- Ports 53 and 443 are privileged — see [Running without root](#running-without-root).
 
 ## Quick start
 
 ```bash
 git clone <this-repo> selfhost-jb && cd selfhost-jb
 
-# Allow Node to bind ports 53 + 80 without root (run once):
+# Allow Node to bind ports 53 + 443 without root (run once):
 sudo ./scripts/setup-ports.sh
 
 npm start
@@ -100,15 +102,29 @@ http://<server-ip>:8080
    User's Guide**. The WebKit browser now loads your payload.
 
 Watch the **Live requests** panel in the dashboard — you'll see the DNS
-override hit, then the HTTP request from the console's browser.
+override hit, then the HTTPS request from the console's browser.
 
 ## Configuring the override host
 
-The default overridden host is `manuals.playstation.net`. **The exact host the
-User's Guide loads can vary by firmware and region** — if your console doesn't
-land on your page, watch the live log while opening the User's Guide to see
-which host it actually queries, then add that host in the dashboard (one per
-line; a `*.` prefix matches subdomains).
+The default overridden hosts are `manuals.playstation.net` and
+`manuals.playstation.com` — these are what the User's Guide loads, and they
+mirror the `manuals.playstation` match the canonical
+[`idlesauce/PS5-Exploit-Host`][idlesauce] uses. **The exact host can vary by
+firmware and region** — if your console doesn't land on your page, watch the
+live log while opening the User's Guide to see which host it actually queries,
+then add that host in the dashboard (one per line; a `*.` prefix matches
+subdomains).
+
+### HTTPS and the certificate prompt
+
+The User's Guide loads the overridden host over **HTTPS**, so the payload host
+serves **TLS on port 443** (not plain HTTP). The certificate is **self-signed**
+— generated automatically on first start (requires the `openssl` command) and
+stored at `config/tls/cert.pem` / `key.pem` (git-ignored). Because it isn't a
+trusted CA, **the console shows a one-time "untrusted certificate" prompt the
+first time the page loads — accept it** and your payload loads. To supply your
+own certificate instead, point `payload.tls.certFile` / `keyFile` at it and set
+`payload.tls.autoGenerate` to `false`.
 
 Settings persist to `config/runtime.json` (git-ignored); `config/default.json`
 holds the shipped defaults.
@@ -296,7 +312,7 @@ push the chain on demand — handy for re-sending a payload without reloading th
 jb page. The console IP is otherwise detected automatically from the request
 that signalled ready.
 
-### Chain endpoints (served on the payload host, port 80)
+### Chain endpoints (served on the payload host, HTTPS port 443)
 
 | Path | Purpose |
 | --- | --- |
@@ -314,7 +330,7 @@ only if your loader expects one.
 
 ## Running without root
 
-Ports 53 and 80 require privileges. Options:
+Ports 53 and 443 require privileges. Options:
 
 - **Capability (recommended):** `sudo ./scripts/setup-ports.sh` grants
   `cap_net_bind_service` to the Node binary. Re-run after a Node upgrade.

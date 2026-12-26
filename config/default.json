@@ -13,7 +13,8 @@
     "mode": "selective",
 
     "overrideHosts": [
-      "manuals.playstation.net"
+      "manuals.playstation.net",
+      "manuals.playstation.com"
     ],
 
     "blockHosts": [
@@ -57,10 +58,17 @@
   "payload": {
     "enabled": true,
     "host": "0.0.0.0",
-    "port": 80,
+    "port": 443,
     "root": "payloads",
-    "active": "default"
+    "active": "default",
+    "tls": {
+      "certFile": "config/tls/cert.pem",
+      "keyFile": "config/tls/key.pem",
+      "autoGenerate": true
+    }
   },
+
+  "//payload": "The PS5 User's Guide loads the overridden host over HTTPS, so the payload host serves TLS on port 443 (not plain HTTP). The cert is self-signed, so the console shows an 'untrusted certificate' prompt the first time — accept it and the page loads. tls.autoGenerate creates a self-signed cert at certFile/keyFile on first start (needs the 'openssl' command); set it false and point certFile/keyFile at your own cert to supply one yourself. Paths are relative to the project root.",
 
   "admin": {
     "enabled": true,
