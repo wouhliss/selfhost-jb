@@ -4,15 +4,78 @@
 // the console requests ends up here, so every request is logged (with the
 // User-Agent) to make it easy to confirm the console actually connected.
 
-import http from "node:http";
+import https from "node:https";
 import fs from "node:fs";
 import path from "node:path";
+import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { logger } from "../util/logger.js";
 import { AUTOCHAIN_JS } from "../chain/clientScript.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.resolve(__dirname, "..", "..");
+
+// Resolve a config path (cert/key) relative to the project root.
+function resolveRoot(p) {
+  return path.isAbsolute(p) ? p : path.resolve(PROJECT_ROOT, p);
+}
+
+// Load the TLS cert/key, generating a self-signed pair on first run.
+//
+// The PS5 User's Guide fetches the overridden host over HTTPS, so we must
+// serve TLS. The cert is self-signed (the console shows a one-time "untrusted
+// certificate" prompt), so its subject does not matter — we name it after the
+// override host for tidiness. Generation shells out to `openssl`, which is
+// present on the Linux/Raspberry Pi hosts this runs on; to avoid it, drop your
+// own cert at the configured paths and set tls.autoGenerate=false.
+function loadTls(payload) {
+  const tls = payload.tls || {};
+  const certFile = resolveRoot(tls.certFile || "config/tls/cert.pem");
+  const keyFile = resolveRoot(tls.keyFile || "config/tls/key.pem");
+
+  if (!fs.existsSync(certFile) || !fs.existsSync(keyFile)) {
+    if (tls.autoGenerate === false) {
+      throw new Error(
+        `TLS cert/key not found (${certFile}, ${keyFile}) and tls.autoGenerate is false`
+      );
+    }
+    generateSelfSigned(certFile, keyFile);
+  }
+  return { cert: fs.readFileSync(certFile), key: fs.readFileSync(keyFile) };
+}
+
+function generateSelfSigned(certFile, keyFile) {
+  fs.mkdirSync(path.dirname(certFile), { recursive: true });
+  fs.mkdirSync(path.dirname(keyFile), { recursive: true });
+  const cn = "manuals.playstation.net";
+  const san =
+    "subjectAltName=DNS:manuals.playstation.net,DNS:manuals.playstation.com," +
+    "DNS:*.playstation.net,DNS:*.playstation.com";
+  try {
+    execFileSync(
+      "openssl",
+      [
+        "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+        "-keyout", keyFile,
+        "-out", certFile,
+        "-days", "3650",
+        "-subj", `/CN=${cn}`,
+        "-addext", san,
+      ],
+      { stdio: "ignore" }
+    );
+  } catch (err) {
+    throw new Error(
+      `could not generate a self-signed TLS cert with openssl (${err.message}). ` +
+        `Install openssl, or supply your own cert at ${certFile} / ${keyFile} ` +
+        `and set payload.tls.autoGenerate=false.`
+    );
+  }
+  try {
+    fs.chmodSync(keyFile, 0o600);
+  } catch {}
+  logger.info("web", `generated self-signed TLS cert at ${certFile}`);
+}
 
 function clientIp(req) {
   let ip = req.socket.remoteAddress || "";
@@ -147,8 +210,18 @@ export class PayloadServer {
       return Promise.resolve();
     }
 
+    let tlsOptions;
+    try {
+      tlsOptions = loadTls(payload);
+    } catch (err) {
+      logger.error("web", `TLS setup failed: ${err.message}`);
+      return Promise.reject(err);
+    }
+
     return new Promise((resolve, reject) => {
-      const server = http.createServer((req, res) => this.handle(req, res));
+      const server = https.createServer(tlsOptions, (req, res) =>
+        this.handle(req, res)
+      );
       this.server = server;
 
       server.on("error", (err) => {
@@ -156,7 +229,7 @@ export class PayloadServer {
         if (err.code === "EACCES") {
           logger.error(
             "web",
-            "Port 80 needs privileges. Run with sudo, or set a cap: sudo setcap 'cap_net_bind_service=+ep' $(which node)"
+            `Port ${payload.port} needs privileges. Grant the capability once with ./scripts/setup-ports.sh (no sudo), or run: sudo setcap 'cap_net_bind_service=+ep' $(readlink -f $(command -v node))`
           );
         }
         reject(err);
@@ -165,7 +238,7 @@ export class PayloadServer {
       server.listen(payload.port, payload.host, () => {
         logger.info(
           "web",
-          `payload server on ${payload.host}:${payload.port} — serving '${payload.active}'`
+          `payload server (HTTPS) on ${payload.host}:${payload.port} — serving '${payload.active}'`
         );
         resolve();
       });

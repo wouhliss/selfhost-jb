@@ -1,5 +1,7 @@
 node_modules/
 config/runtime.json
+# Self-signed TLS cert/key for the payload host (generated on first run)
+config/tls/
 *.log
 .DS_Store
 npm-debug.log*
