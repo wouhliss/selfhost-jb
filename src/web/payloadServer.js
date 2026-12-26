@@ -214,8 +214,13 @@ export class PayloadServer {
           return this.notFound(res, baseDir);
         }
         const ext = path.extname(filePath).toLowerCase();
+        // Send an explicit Content-Length (and so NOT chunked). elfldr's HTTP
+        // client (sceHttp) reads exactly Content-Length bytes; with a chunked
+        // response it sees length 0, downloads an empty buffer, and fails with
+        // "Error spawning payload" when the ELF handoff tries to run it.
         res.writeHead(200, {
           "Content-Type": MIME[ext] || "application/octet-stream",
+          "Content-Length": data.length,
           "Cache-Control": "no-store",
           "Access-Control-Allow-Origin": "*",
         });
