@@ -1,7 +1,11 @@
 # systemd unit for selfhost-jb.
 #
-# 1. Edit User= and WorkingDirectory= below.
-# 2. Grant Node the port capability:   sudo ./scripts/setup-ports.sh
+# 1. Edit User=, WorkingDirectory= and ExecStart= below.
+#    IMPORTANT: use an ABSOLUTE path to node in ExecStart. systemd runs with a
+#    minimal PATH that does NOT include nvm (~/.nvm/...), so `env node` fails
+#    with "node: No such file or directory". Find yours with: command -v node
+# 2. (Only if you did NOT use AmbientCapabilities below) grant the port
+#    capability:   ./scripts/setup-ports.sh
 # 3. sudo cp scripts/selfhost-jb.service /etc/systemd/system/
 #    sudo systemctl daemon-reload
 #    sudo systemctl enable --now selfhost-jb
@@ -17,7 +21,9 @@ Wants=network-online.target
 Type=simple
 User=youruser
 WorkingDirectory=/opt/selfhost-jb
-ExecStart=/usr/bin/env node src/index.js
+# Absolute path to node. nvm example: /home/youruser/.nvm/versions/node/v22.11.0/bin/node
+# System install is usually /usr/bin/node. (`env node` does NOT work under systemd.)
+ExecStart=/usr/bin/node src/index.js
 Restart=on-failure
 RestartSec=3
 # If you prefer not to use setcap, grant the capability to the service instead:

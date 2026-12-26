@@ -74,8 +74,10 @@ automatically.
 ```bash
 git clone <this-repo> selfhost-jb && cd selfhost-jb
 
-# Allow Node to bind ports 53 + 80 without root (run once):
-sudo ./scripts/setup-ports.sh
+# Allow Node to bind ports 53 + 80 without root (run once).
+# Run it WITHOUT sudo — it elevates itself only for the setcap step
+# (prepending sudo breaks nvm installs; see "Running without root").
+./scripts/setup-ports.sh
 
 npm start
 ```
@@ -316,10 +318,29 @@ only if your loader expects one.
 
 Ports 53 and 80 require privileges. Options:
 
-- **Capability (recommended):** `sudo ./scripts/setup-ports.sh` grants
-  `cap_net_bind_service` to the Node binary. Re-run after a Node upgrade.
+- **Capability (recommended):** `./scripts/setup-ports.sh` grants
+  `cap_net_bind_service` to the Node binary so you can then run `npm start`
+  **without** sudo. Re-run after a Node upgrade (the binary changes).
+
+  > **Run it without `sudo`.** The script elevates itself only for the
+  > `setcap` step. If you installed Node with **nvm**, prepending `sudo`
+  > resets `PATH` (sudo's `secure_path`) so it can't find nvm's node in
+  > `~/.nvm` — you'd see *"node not found on PATH"*. (The script now also
+  > recovers nvm's node when run under sudo, but running it plain is simplest.)
+
+- **Running Node under `sudo` anyway:** `sudo` drops nvm's node from `PATH`.
+  Pass yours through instead of relying on it:
+  ```bash
+  sudo env "PATH=$PATH" node src/index.js
+  # or: sudo "$(command -v node)" src/index.js
+  ```
+
 - **systemd:** use [`scripts/selfhost-jb.service`](scripts/selfhost-jb.service),
-  which sets `AmbientCapabilities=CAP_NET_BIND_SERVICE`.
+  which sets `AmbientCapabilities=CAP_NET_BIND_SERVICE` (no sudo, no setcap).
+  systemd starts with a minimal `PATH` that also excludes nvm, so set
+  `ExecStart` to the **absolute** node path (e.g. `~/.nvm/versions/node/vXX/bin/node`,
+  as shown in the unit file) rather than `env node`.
+
 - **Custom ports / testing:** set env vars to use unprivileged ports:
   ```bash
   SHJB_DNS_PORT=5353 SHJB_WEB_PORT=8080 SHJB_ADMIN_PORT=8081 npm start
