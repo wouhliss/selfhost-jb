@@ -343,6 +343,37 @@ Ports 53 and 443 require privileges. Options:
   (The console can only be pointed at DNS port 53, so custom ports are for
   local testing. `SHJB_TARGET_IP` and `SHJB_HOST` are also honoured.)
 
+## Freeing udp/53
+
+Most Linux machines already run a resolver on port 53, so the DNS server fails
+to start with **`EADDRINUSE`**. The usual holders are **systemd-resolved** (it
+binds `127.0.0.53:53`) and **dnsmasq**. Two ways to resolve it:
+
+**Bind this server to your LAN IP (no system changes).** systemd-resolved only
+listens on `127.0.0.53`, so binding selfhost-jb to your actual LAN IP lets them
+coexist — and the console points at that LAN IP anyway:
+
+```bash
+SHJB_HOST=192.168.x.y npm start      # your server's real LAN IP
+```
+
+(Or set `dns.host` to the LAN IP in `config/runtime.json`. Note `SHJB_HOST`
+also binds the web + admin servers to that IP.)
+
+**Or free the port by stopping the other resolver:**
+
+- **systemd-resolved** — turn off its stub listener, then repoint `resolv.conf`
+  so the host still resolves:
+  ```bash
+  sudo sed -i 's/^#\?DNSStubListener=.*/DNSStubListener=no/' /etc/systemd/resolved.conf
+  sudo systemctl restart systemd-resolved
+  sudo ln -sf /run/systemd/resolve/resolv.conf /etc/resolv.conf
+  ```
+- **dnsmasq** — either stop it (`sudo systemctl stop dnsmasq`), or keep it and
+  set `dns.enabled: false` here, letting dnsmasq do the override/blocking
+  (`address=/manuals.playstation.net/<lan-ip>`, and no-IP `address=/…/` lines
+  for the block list).
+
 ## Configuration reference (`config/default.json`)
 
 | Key | Meaning |

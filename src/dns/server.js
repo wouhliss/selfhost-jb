@@ -59,7 +59,17 @@ export class DnsServer {
         if (err.code === "EACCES") {
           logger.error(
             "dns",
-            "Port 53 needs privileges. Run with sudo, or set a cap: sudo setcap 'cap_net_bind_service=+ep' $(which node)"
+            "Port 53 needs privileges. Run ./scripts/setup-ports.sh once, or set a cap: sudo setcap 'cap_net_bind_service=+ep' $(readlink -f $(command -v node))"
+          );
+        } else if (err.code === "EADDRINUSE") {
+          logger.error(
+            "dns",
+            `${dns.host}:${dns.port} is already in use — another DNS resolver holds it. ` +
+              "systemd-resolved (127.0.0.53) and dnsmasq are the usual culprits. " +
+              "Either bind this server to your LAN IP so it can coexist (SHJB_HOST=<lan-ip>, " +
+              "or dns.host in config), or free the port (systemd-resolved: set DNSStubListener=no; " +
+              "dnsmasq: stop it or set dns.enabled=false and let it do the override). " +
+              "See 'Freeing udp/53' in the README."
           );
         }
         reject(err);
