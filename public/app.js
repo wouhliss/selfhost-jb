@@ -272,6 +272,34 @@ document.querySelectorAll("[data-add]").forEach((btn) => {
   });
 });
 
+// Upload an ELF/bin into payloads/elf/ straight from the dashboard.
+$("#elf-upload").addEventListener("change", async (e) => {
+  const file = e.target.files && e.target.files[0];
+  e.target.value = ""; // allow re-selecting the same file later
+  if (!file) return;
+  const status = $("#elf-upload-status");
+  const show = (cls, msg) => { status.className = "save-status " + cls; status.textContent = msg; };
+  show("", `uploading ${file.name} (${fmtSize(file.size)})…`);
+  try {
+    const r = await fetch("/api/chain/elfs/upload?name=" + encodeURIComponent(file.name), {
+      method: "POST",
+      headers: { "Content-Type": "application/octet-stream" },
+      body: file,
+    });
+    const j = await r.json();
+    if (j.ok) {
+      show("ok", `uploaded ${j.file} (${fmtSize(j.size)})`);
+      state.elfs = j.elfs;      // refresh the ELF pickers in the step cards
+      renderSteps();
+    } else {
+      show("err", j.error || "upload failed");
+    }
+  } catch (err) {
+    show("err", err.message);
+  }
+  setTimeout(() => { status.textContent = ""; status.className = "save-status"; }, 5000);
+});
+
 $("#chain-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const f = e.target;

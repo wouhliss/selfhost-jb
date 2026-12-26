@@ -101,6 +101,12 @@
             <button data-add="wait-port" class="ghost small">+ wait for port</button>
             <button data-add="redirect" class="ghost small">+ redirect</button>
           </div>
+          <div class="elf-upload">
+            <label for="elf-upload" class="ghost small" id="elf-upload-btn">⬆ Upload ELF…</label>
+            <input type="file" id="elf-upload" accept=".elf,.bin" hidden />
+            <span class="muted">adds a <code>.elf</code>/<code>.bin</code> to <code>payloads/elf/</code></span>
+            <span id="elf-upload-status" class="save-status"></span>
+          </div>
         </div>
 
         <form id="chain-form" class="chain-opts">

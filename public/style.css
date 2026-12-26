@@ -132,6 +132,19 @@ button:hover { filter: brightness(1.1); }
 .save-status.ok { color: var(--ok); }
 .save-status.err { color: var(--err); }
 
+.elf-upload { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.7rem; flex-wrap: wrap; }
+label#elf-upload-btn {
+  display: inline-block;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  padding: 0.3rem 0.6rem;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+label#elf-upload-btn:hover { filter: brightness(1.2); }
+
 .log-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.8rem; flex-wrap: wrap; gap: 0.5rem; }
 .log-controls { display: flex; align-items: center; gap: 0.6rem; }
 .log-controls input { width: auto; margin: 0; }
