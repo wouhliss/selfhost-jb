@@ -76,23 +76,5 @@
     "port": 8053
   },
 
-  "chain": {
-    "enabled": true,
-    "readyPath": "/__chain/ready",
-    "autoSendOnReady": true,
-    "elfPort": 9021,
-    "interPayloadDelayMs": 1500,
-    "lengthPrefixBytes": 0,
-    "lengthEndian": "LE",
-    "stopOnError": true,
-    "portProbeIntervalMs": 750,
-    "consoleIp": "",
-    "steps": [
-      { "type": "wait-port", "port": 9021, "timeoutMs": 15000, "enabled": true },
-      { "type": "elf", "file": "elf/pldmgr_v0.6.6.elf", "enabled": true }
-    ],
-    "//steps": "Ordered list run after the jb signals ready. Each step may set waitBeforeMs and waitAfterMs (settle time). Types: {\"type\":\"elf\",\"file\":\"elf/foo.elf\",\"waitAfterMs\":8000,\"waitForPort\":9021,\"waitForPortTimeoutMs\":20000,\"enabled\":true} | {\"type\":\"delay\",\"waitAfterMs\":2000} | {\"type\":\"wait-port\",\"port\":9021,\"timeoutMs\":20000} | {\"type\":\"redirect\",\"url\":\"http://...\"}. ELF files live under payloads/elf/; 'file' is relative to the payloads root."
-  },
-
   "//modes": "selective = only overrideHosts resolve to this server, everything else is forwarded upstream (recommended, keeps console internet working). catchall = every A query resolves to this server (only use on an isolated/offline setup)."
 }

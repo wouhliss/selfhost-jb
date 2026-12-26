@@ -6,8 +6,11 @@ any device that reaches this server through a DNS override.
 
 ```
 payloads/
-  default/          <- shipped benign "override active" page
+  default/          <- shipped ElNino jailbreak page (eymenhuda fork)
     index.html
+    src/            <- WebKit + kernel exploit chain
+    elfldr.elf
+    pldmgr.elf      <- PS5 Payload Manager (the post-jb handoff)
   my-payload/       <- drop your own here
     index.html
     main.js
@@ -28,6 +31,11 @@ with correct MIME types.
 
 ## Scope & responsibility
 
-This directory holds **your** content. The project ships only the benign
-`default/` page; it does not include or download any exploit. Use this only to
-host content you are authorised to run, on hardware you own.
+This directory holds **your** content. The shipped `default/` folder is the
+public, open-source **ElNino** jailbreak page ([eymenhuda fork][fork]) plus the
+**PS5 Payload Manager** ELF it hands off to ([itsPLK][pldmgr]) — both vendored
+from upstream by `npm run sync`. Use this only to host content you are
+authorised to run, on hardware you own.
+
+[fork]: https://github.com/eymenhuda/elnino
+[pldmgr]: https://github.com/itsPLK/ps5-payload-manager

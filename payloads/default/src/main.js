@@ -78,6 +78,7 @@ function load_script(src) {
 async function main() {
   await load_script('src/core.js');
   logger.init();
+  mark_time('main: start');
 
   version.init();
 
@@ -126,8 +127,10 @@ async function main() {
   await load_script('src/native/arena.js');
   await load_script('src/userland.js');
   await load_script('src/webkit/fontranges-entry.js');
+  mark_time('main: scripts loaded');
 
   const result = await fontranges_main();
+  mark_time('main: chain returned');
 
   if (!result.ok) {
     logger.error(`verdict: ${result.verdict}`);
@@ -137,22 +140,37 @@ async function main() {
   show_success();
   logger.info(`pid = ${result.verdict}`);
 
-  // Signal the selfhost-jb chain orchestrator that the jailbreak succeeded and
-  // elfldr is listening on 127.0.0.1:9021. The server pushes the configured
-  // ELF payloads (pldmgr, etc.) over TCP in the order/timing set in the
-  // admin dashboard. The autochain.js overlay shows live progress on screen.
+  // Chain is done and elfldr is up on 127.0.0.1:9021. Auto-load the Payload
+  // Manager: a TOP-LEVEL NAVIGATION to elfldr's ?uri endpoint (NOT XHR -- a
+  // navigation to http://127.0.0.1 is not mixed-content-blocked, so it works
+  // from our HTTPS page too). elfldr downloads the ELF and spawns it.
+  //
+  // The ELF is served by THIS self-hosted app, from the page's own origin (the
+  // manuals.playstation.net HTTPS override) -- no GitHub / internet dependency.
+  // The host keeps '/pldmgr.elf' pointed at the latest Payload Manager.
   try {
-    logger.info('');
-    logger.info('=== Jailbreak complete — signalling payload chain… ===');
-    if (typeof SelfhostChain !== 'undefined' && SelfhostChain.ready) {
-      SelfhostChain.ready();
-    } else {
-      var xhr = new XMLHttpRequest();
-      xhr.open('GET', '/__chain/ready', true);
-      xhr.send();
+    // Diagnostic switches: ?nopld=1 stays on this page (tests the jailbreak on
+    // its own); ?plddelay=<ms> changes the wait; ?pld=<url> overrides the ELF.
+    if (/(?:\?|&)nopld=1\b/.test(window.location.search)) {
+      logger.info('Payload Manager autoload skipped (?nopld=1) — console stays on this page.');
+      return;
     }
+    const pmDelayMatch = /(?:\?|&)plddelay=(\d+)\b/.exec(window.location.search);
+    const pldOverride = /(?:\?|&)pld=([^&]+)/.exec(window.location.search);
+    const pmUrl = pldOverride
+      ? decodeURIComponent(pldOverride[1])
+      : location.origin + '/pldmgr.elf';
+    const dest = 'http://127.0.0.1:9021/?uri=' + encodeURIComponent(pmUrl);
+    logger.info('');
+    logger.info('=== Jailbreak complete — loading PS5 Payload Manager now… ===');
+    logger.info(`via elfldr: ${dest}`);
+    const go = () => { try { window.location.href = dest; } catch (e) {} };
+    // elfldr needs a moment after the chain returns to bind 127.0.0.1:9021.
+    // Port probing from the page is blocked on PS5 WebKit, so wait 500 ms
+    // (override with ?plddelay=<ms> for tuning).
+    setTimeout(go, pmDelayMatch ? Math.max(0, Math.min(60000, Number(pmDelayMatch[1]))) : 500);
   } catch (e) {
-    logger.error(`chain signal: ${(e && e.message) || e}`);
+    logger.error(`Payload Manager autoload: ${(e && e.message) || e}`);
   }
 }
 //#endregion
@@ -184,8 +202,8 @@ function show_success() {
   try {
     const el = document.getElementById('success-banner');
     if (el) {
-      el.innerHTML =
-        '\uD83C\uDFC4 <strong>Jailbreak complete!</strong> ElNino rode the wave all the way in &mdash; your PS5 is yours now. Go have some fun. \uD83E\uDD19';
+      el.textContent =
+        'Jailbreak complete! ElNino rode the wave all the way in — your PS5 is yours now. Go have some fun.';
       el.hidden = false;
     }
     set_status('Jailbroken');

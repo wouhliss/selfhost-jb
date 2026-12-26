@@ -8,7 +8,8 @@
   },
   "scripts": {
     "start": "node src/index.js",
-    "dev": "node --watch src/index.js"
+    "dev": "node --watch src/index.js",
+    "sync": "node tools/sync-upstream.mjs"
   },
   "engines": {
     "node": ">=18"
