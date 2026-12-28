@@ -1,8 +1,10 @@
 #!/usr/bin/env node
-// selfhost-jb — private PS5 WebKit "User's Guide" override host.
+// selfhost-jb — private PS5 WebKit "User's Guide" override host + DNS blocker
+// for PlayStation and Nintendo Switch 1/2 servers.
 //
 // Starts three services:
-//   * DNS   (udp/53)  — overrides the User's Guide host, forwards the rest.
+//   * DNS   (udp+tcp/53) — overrides the User's Guide host, blocks configured
+//                          hosts for every query type, forwards the rest.
 //   * Web   (tcp/443) — serves the active payload to the console over HTTPS.
 //   * Admin (tcp/8053)— dashboard to configure everything and watch requests.
 
@@ -61,8 +63,8 @@ function printBanner(ip, cfg) {
   console.log(`\n┌${line}┐`);
   console.log("│  selfhost-jb is running".padEnd(55) + "│");
   console.log(`├${line}┤`);
-  console.log(`│  On the console, set Primary DNS to:  ${ip}`.padEnd(55) + "│");
-  console.log("│  (Secondary DNS can be left blank or 0.0.0.0)".padEnd(55) + "│");
+  console.log(`│  Set console DNS to:  ${ip}`.padEnd(55) + "│");
+  console.log("│  PS5: secondary blank/0.0.0.0 · Switch: same IP both".slice(0, 55).padEnd(55) + "│");
   console.log(`│  Admin dashboard:  http://${ip}:${cfg.admin.port}`.padEnd(55) + "│");
   console.log(`│  Override mode:    ${cfg.dns.mode}`.padEnd(55) + "│");
   console.log(`│  Overriding:       ${cfg.dns.overrideHosts.join(", ") || "(none)"}`.slice(0, 55).padEnd(55) + "│");

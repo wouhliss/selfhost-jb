@@ -11,7 +11,7 @@
     <div class="brand">
       <span class="dot"></span>
       <h1>selfhost-jb</h1>
-      <span class="tag">PS5 User's Guide override host</span>
+      <span class="tag">PS5 User's Guide override · Switch 1/2 DNS block</span>
     </div>
     <button id="restart" class="ghost">Restart services</button>
   </header>
@@ -22,6 +22,7 @@
     <div class="grid">
       <section class="panel">
         <h2>Console setup</h2>
+        <h3 style="font-size:0.9rem;margin:0 0 0.4rem">PlayStation 5</h3>
         <ol class="steps">
           <li>On the PS5: <b>Settings → Network → Settings → Set Up Internet Connection</b>.</li>
           <li>Select your network → <b>Advanced Settings</b> (or Custom).</li>
@@ -30,7 +31,16 @@
           <li>Leave Secondary DNS blank (or <code>0.0.0.0</code>), save, and test the connection.</li>
           <li>Open <b>Settings → User's Guide, Health &amp; Safety, and Other Information → User's Guide</b>.</li>
         </ol>
-        <p class="hint">The console must be on the <b>same LAN</b> as this machine, and this machine's firewall must allow inbound <b>udp/53</b> and <b>tcp/443</b>.</p>
+
+        <h3 style="font-size:0.9rem;margin:1.1rem 0 0.4rem">Nintendo Switch 1 / Switch 2</h3>
+        <ol class="steps">
+          <li>On the Switch: <b>System Settings → Internet → Internet Settings</b> → select your network → <b>Change Settings</b>.</li>
+          <li>Set <b>DNS Settings</b> to <b>Manual</b>.</li>
+          <li>Enter <b>Primary DNS</b> and <b>Secondary DNS</b> = <code id="dns-ip-2">…</code> <button class="copy" data-copy="dns-ip-2">copy</button> (same IP in both — never leave a public secondary).</li>
+          <li>Save and connect. The connection test will fail / Nintendo can't be reached — that's expected: it confirms the console is cut off from Nintendo.</li>
+          <li>Switch 2: disable <b>IPv6</b> in Internet Settings (or set the IPv6 DNS to <code>::</code>) so it can't bypass this IPv4 DNS.</li>
+        </ol>
+        <p class="hint">The console must be on the <b>same LAN</b> as this machine, and this machine's firewall must allow inbound <b>udp/53</b>, <b>tcp/53</b> and <b>tcp/443</b>.</p>
       </section>
 
       <section class="panel">
@@ -51,9 +61,15 @@
             <textarea name="overrideHosts" rows="4" spellcheck="false"></textarea>
           </label>
 
-          <label>Blocked hosts <span class="muted">(one per line; answered <code>NXDOMAIN</code> — e.g. firmware-update download servers so the console can't auto-update)</span>
-            <textarea name="blockHosts" rows="5" spellcheck="false"></textarea>
+          <label>Blocked hosts <span class="muted">(one per line; answered <code>NXDOMAIN</code> for every query type — e.g. PlayStation + Nintendo update/download services)</span>
+            <textarea name="blockHosts" rows="9" spellcheck="false"></textarea>
           </label>
+          <div class="preset-row">
+            <span class="muted">Load preset:</span>
+            <button type="button" class="ghost small" data-preset="playstation">PlayStation</button>
+            <button type="button" class="ghost small" data-preset="nintendo">Nintendo Switch 1 + 2</button>
+            <button type="button" class="ghost small" data-preset="both">Both</button>
+          </div>
 
           <label>Upstream DNS <span class="muted">(comma-separated, for forwarded queries)</span>
             <input name="upstream" type="text" spellcheck="false" />

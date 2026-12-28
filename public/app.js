@@ -18,7 +18,10 @@ async function loadState() {
 function render() {
   renderCards();
   renderForm();
-  $("#dns-ip").textContent = state.config.dns.targetIp;
+  for (const id of ["dns-ip", "dns-ip-2"]) {
+    const node = document.getElementById(id);
+    if (node) node.textContent = state.config.dns.targetIp;
+  }
 }
 
 function renderCards() {
@@ -26,7 +29,7 @@ function renderCards() {
   const dns = state.stats.dns || {};
   const web = state.stats.web || {};
   const cards = [
-    { k: "Server IP (set as PS5 DNS)", v: `<span class="ip">${c.dns.targetIp}</span>` },
+    { k: "Server IP (PS5 / Switch DNS)", v: `<span class="ip">${c.dns.targetIp}</span>` },
     { k: "Mode", v: c.dns.mode },
     { k: "Active payload", v: c.payload.active },
     { k: "DNS overrides served", v: `${dns.overridden || 0} <small>/ ${dns.queries || 0} queries</small>` },
@@ -134,6 +137,37 @@ $("#cfg-form").addEventListener("submit", async (e) => {
 $("#restart").addEventListener("click", async () => {
   await fetch("/api/restart", { method: "POST" });
   setTimeout(loadState, 400);
+});
+
+document.querySelectorAll("[data-preset]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const id = btn.getAttribute("data-preset");
+    const preset = (state?.blockPresets || []).find((p) => p.id === id);
+    if (!preset) return;
+    const f = $("#cfg-form");
+    f.blockHosts.value = preset.hosts.join("\n");
+    const status = $("#save-status");
+    status.className = "save-status";
+    status.textContent = `loaded ${preset.hosts.length} hosts — click Save & apply`;
+    setTimeout(() => {
+      if (status.textContent.startsWith("loaded")) {
+        status.textContent = "";
+      }
+    }, 4000);
+  });
+});
+
+document.querySelectorAll("[data-copy]").forEach((btn) => {
+  btn.addEventListener("click", async () => {
+    const node = document.getElementById(btn.getAttribute("data-copy"));
+    if (!node) return;
+    try {
+      await navigator.clipboard.writeText(node.textContent.trim());
+      const old = btn.textContent;
+      btn.textContent = "copied";
+      setTimeout(() => { btn.textContent = old; }, 1200);
+    } catch {}
+  });
 });
 
 // ---- Live log ----

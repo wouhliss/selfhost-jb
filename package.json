@@ -1,7 +1,7 @@
 {
   "name": "selfhost-jb",
   "version": "1.0.0",
-  "description": "Self-hosted DNS + web host for serving a private PS5 WebKit User's Guide override on your own LAN.",
+  "description": "Self-hosted DNS + web host: private PS5 WebKit User's Guide override, plus bulletproof PlayStation and Nintendo Switch 1/2 server blocking on your own LAN.",
   "type": "module",
   "bin": {
     "selfhost-jb": "src/index.js"
@@ -9,6 +9,7 @@
   "scripts": {
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
+    "test": "node --test",
     "sync": "node tools/sync-upstream.mjs"
   },
   "engines": {

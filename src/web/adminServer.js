@@ -7,6 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { logger } from "../util/logger.js";
 import { lanAddresses } from "../util/net.js";
+import { listBlockPresets } from "../dns/blocklists.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.resolve(__dirname, "..", "..");
@@ -87,6 +88,7 @@ export class AdminServer {
       config: cfg,
       lan: lanAddresses(),
       payloads: this.listPayloads(),
+      blockPresets: listBlockPresets(),
       stats: {
         dns: this.dnsServer?.stats || {},
         web: this.payloadServer?.stats || {},

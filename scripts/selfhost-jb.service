@@ -9,7 +9,7 @@
 # Logs:  journalctl -u selfhost-jb -f
 
 [Unit]
-Description=selfhost-jb (PS5 User's Guide override host)
+Description=selfhost-jb (PS5 User's Guide override + PlayStation/Nintendo DNS block)
 After=network-online.target
 Wants=network-online.target
 

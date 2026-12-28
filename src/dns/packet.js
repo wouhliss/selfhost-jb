@@ -9,7 +9,21 @@
 // Everything we do not override is relayed verbatim to an upstream resolver,
 // so we never have to fully serialize arbitrary records ourselves.
 
-export const TYPE = { A: 1, NS: 2, CNAME: 5, AAAA: 28, ANY: 255 };
+export const TYPE = {
+  A: 1,
+  NS: 2,
+  CNAME: 5,
+  SOA: 6,
+  PTR: 12,
+  MX: 15,
+  TXT: 16,
+  AAAA: 28,
+  SRV: 33,
+  DNAME: 39,
+  SVCB: 64,
+  HTTPS: 65,
+  ANY: 255,
+};
 export const CLASS_IN = 1;
 
 /**
@@ -154,6 +168,98 @@ export function buildNxdomain(reqBuf, query) {
   head.writeUInt16BE(0, 8); // NSCOUNT
   head.writeUInt16BE(0, 10); // ARCOUNT
   return head;
+}
+
+/** Build a FORMERR response (used for malformed queries). */
+export function buildFormerr(reqBuf) {
+  if (!reqBuf || reqBuf.length < 12) return null;
+  const head = Buffer.alloc(12);
+  reqBuf.copy(head, 0, 0, 12);
+  const rd = reqBuf.readUInt16BE(2) & 0x0100;
+  head.writeUInt16BE(0x8000 | rd | 0x0080 | 0x0001, 2); // RCODE=1 FORMERR
+  head.writeUInt16BE(0, 4); // QDCOUNT
+  head.writeUInt16BE(0, 6); // ANCOUNT
+  head.writeUInt16BE(0, 8); // NSCOUNT
+  head.writeUInt16BE(0, 10); // ARCOUNT
+  return head;
+}
+
+// Check a single RR's RDATA for embedded domain names that match a blocked
+// host (CNAME/DNAME targets, HTTPS/SVCB targets, NS/MX/SRV/SOA names...).
+function rdataReferencesBlocked(buf, type, rdata, rdlen, isBlocked) {
+  const end = rdata + rdlen;
+  const checkAt = (off) => {
+    if (off < 0 || off >= end) return false;
+    try {
+      return isBlocked(readName(buf, off).name);
+    } catch {
+      return false;
+    }
+  };
+
+  switch (type) {
+    case TYPE.NS:
+    case TYPE.CNAME:
+    case TYPE.PTR:
+    case TYPE.DNAME:
+      return checkAt(rdata);
+    case TYPE.MX:
+      return checkAt(rdata + 2);
+    case TYPE.SRV:
+      return checkAt(rdata + 6);
+    case TYPE.SOA: {
+      if (checkAt(rdata)) return true;
+      try {
+        const mname = readName(buf, rdata);
+        if (mname.nextOffset < end) return isBlocked(readName(buf, mname.nextOffset).name);
+      } catch {}
+      return false;
+    }
+    case TYPE.SVCB:
+    case TYPE.HTTPS:
+      return checkAt(rdata + 2);
+    default:
+      return false;
+  }
+}
+
+/**
+ * Scan an upstream DNS response for any reference to a blocked host (record
+ * owner names, CNAME/DNAME chains, HTTPS/SVCB target names, etc.). Used so an
+ * allowed name that aliases into a blocked domain can never resolve to an IP.
+ */
+export function responseReferencesBlocked(buf, isBlocked) {
+  if (typeof isBlocked !== "function" || !buf || buf.length < 12) return false;
+  try {
+    const qdcount = buf.readUInt16BE(4);
+    const total =
+      buf.readUInt16BE(6) + buf.readUInt16BE(8) + buf.readUInt16BE(10);
+    let off = 12;
+
+    for (let i = 0; i < qdcount; i++) {
+      const q = readName(buf, off);
+      off = q.nextOffset + 4;
+      if (off > buf.length) return false;
+    }
+
+    for (let i = 0; i < total; i++) {
+      const rr = readName(buf, off);
+      if (isBlocked(rr.name)) return true;
+      off = rr.nextOffset;
+      if (off + 10 > buf.length) return false;
+      const type = buf.readUInt16BE(off);
+      const rdlen = buf.readUInt16BE(off + 8);
+      const rdata = off + 10;
+      if (rdata + rdlen > buf.length) return false;
+      if (rdlen > 0 && rdataReferencesBlocked(buf, type, rdata, rdlen, isBlocked)) {
+        return true;
+      }
+      off = rdata + rdlen;
+    }
+  } catch {
+    // Malformed answer — never let it crash the resolver.
+  }
+  return false;
 }
 
 export function typeName(t) {
