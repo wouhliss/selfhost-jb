@@ -28,6 +28,20 @@ async function main() {
   const ip = cfg.dns.targetIp || lanAddresses().primary;
 
   logger.info("boot", "selfhost-jb starting");
+  const cfgInfo = config.infoSnapshot();
+  logger.info(
+    "boot",
+    `config: runtime ${cfgInfo.runtimeFile} ${
+      cfgInfo.runtimeLoaded
+        ? "loaded"
+        : cfgInfo.runtimeError
+          ? `IGNORED (${cfgInfo.runtimeError})`
+          : "not present"
+    }` +
+      (cfgInfo.envOverrides.length
+        ? `; env overrides: ${cfgInfo.envOverrides.join(", ")}`
+        : "")
+  );
 
   // Start services independently so one failing (e.g. port 53 perms) does not
   // take down the admin dashboard, which reports the problem to the user.

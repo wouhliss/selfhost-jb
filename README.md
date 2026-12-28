@@ -174,7 +174,12 @@ own certificate instead, point `payload.tls.certFile` / `keyFile` at it and set
 `payload.tls.autoGenerate` to `false`.
 
 Settings persist to `config/runtime.json` (git-ignored); `config/default.json`
-holds the shipped defaults.
+holds the shipped defaults. `runtime.json` is watched and applied live when
+edited (DNS `targetIp`, `blockHosts`, `overrideHosts`, `mode`, etc. — no restart
+needed), and a malformed `runtime.json` is logged and shown in the dashboard
+instead of being silently ignored. `SHJB_*` environment variables override
+`runtime.json`; the startup log and dashboard show which overrides are active
+and the exact `runtime.json` path being read.
 
 ## Blocking PlayStation & Nintendo servers
 

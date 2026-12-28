@@ -82,6 +82,21 @@ function renderForm() {
     o.textContent = "(no payload folders found)";
     pSel.appendChild(o);
   }
+
+  const infoEl = $("#runtime-info");
+  if (infoEl && state.configInfo) {
+    const ci = state.configInfo;
+    const status = ci.runtimeLoaded
+      ? "loaded"
+      : ci.runtimeError
+        ? `IGNORED — ${ci.runtimeError}`
+        : "not present";
+    let text = `Config file: ${ci.runtimeFile} (${status})`;
+    if (ci.envOverrides?.length) {
+      text += ` · env overrides: ${ci.envOverrides.join(", ")}`;
+    }
+    infoEl.textContent = text;
+  }
 }
 
 $("#cfg-form").addEventListener("submit", async (e) => {

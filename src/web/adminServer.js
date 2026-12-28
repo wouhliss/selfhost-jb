@@ -89,6 +89,7 @@ export class AdminServer {
       lan: lanAddresses(),
       payloads: this.listPayloads(),
       blockPresets: listBlockPresets(),
+      configInfo: this.configStore.infoSnapshot?.() || null,
       stats: {
         dns: this.dnsServer?.stats || {},
         web: this.payloadServer?.stats || {},
