@@ -26,6 +26,7 @@ import {
 } from "./packet.js";
 import { compileMatcher } from "./hostMatcher.js";
 import { logger } from "../util/logger.js";
+import { lanAddresses } from "../util/net.js";
 
 function asArray(v) {
   return Array.isArray(v) ? v : [];
@@ -34,6 +35,19 @@ function asArray(v) {
 function clampTtl(v) {
   const n = Number(v);
   return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 60;
+}
+
+function isWildcardHost(host) {
+  return !host || host === "0.0.0.0" || host === "::" || host === "::0";
+}
+
+function isUsableBindHost(host) {
+  return (
+    typeof host === "string" &&
+    host.length > 0 &&
+    net.isIP(host) !== 0 &&
+    !isWildcardHost(host)
+  );
 }
 
 export class DnsServer {
@@ -88,7 +102,7 @@ export class DnsServer {
     }
     if (this.udpSocket) return;
 
-    const host = dns.host || "0.0.0.0";
+    let host = dns.host || "0.0.0.0";
     const requestedPort = Number(dns.port);
     if (!Number.isInteger(requestedPort) || requestedPort < 0 || requestedPort > 65535) {
       throw new Error(`invalid DNS port: ${dns.port}`);
@@ -96,8 +110,36 @@ export class DnsServer {
 
     this._stopping = false;
 
-    // UDP is the primary transport; if it cannot bind, fail start.
-    const { port } = await this.bindUdp(host, requestedPort);
+    // UDP is the primary transport. If binding the wildcard address fails
+    // because another resolver (systemd-resolved/dnsmasq) holds the port,
+    // automatically retry on this server's LAN/target IP — the address the
+    // console is configured to use anyway — so the two can coexist.
+    let udp;
+    try {
+      udp = await this.bindUdp(host, requestedPort);
+    } catch (err) {
+      let fallback = null;
+      if (err?.code === "EADDRINUSE" && isWildcardHost(host)) {
+        if (isUsableBindHost(dns.targetIp)) fallback = dns.targetIp;
+        else if (isUsableBindHost(lanAddresses().primary)) fallback = lanAddresses().primary;
+      }
+      if (!fallback) {
+        this.logBindFailure(host, requestedPort, err);
+        throw err;
+      }
+      logger.info(
+        "dns",
+        `${host}:${requestedPort} is already in use — binding only to ${fallback}:${requestedPort} (the console's DNS IP) so it can coexist with the other resolver`
+      );
+      try {
+        udp = await this.bindUdp(fallback, requestedPort);
+        host = fallback;
+      } catch (err2) {
+        this.logBindFailure(fallback, requestedPort, err2);
+        throw err2;
+      }
+    }
+    const { port } = udp;
 
     // TCP is required for full DNS compliance (truncated/large queries and
     // clients that prefer TCP). Degrade gracefully if only TCP is unavailable.
@@ -111,6 +153,27 @@ export class DnsServer {
       "dns",
       `listening on ${host}:${port} (UDP${this.tcpServer ? "+TCP" : " only"}) — mode=${dns.mode}, target=${dns.targetIp}`
     );
+  }
+
+  logBindFailure(host, port, err) {
+    if (err?.code === "EACCES") {
+      logger.error(
+        "dns",
+        "Port 53 needs privileges. Run ./scripts/setup-ports.sh once, or set a cap: sudo setcap 'cap_net_bind_service=+ep' $(readlink -f $(command -v node))"
+      );
+    } else if (err?.code === "EADDRINUSE") {
+      logger.error(
+        "dns",
+        `${host}:${port} is already in use — another DNS resolver holds it. ` +
+          "systemd-resolved (127.0.0.53) and dnsmasq are the usual culprits. " +
+          "Either bind this server to your LAN IP so it can coexist (SHJB_HOST=<lan-ip>, " +
+          "or dns.host in config), or free the port (systemd-resolved: set DNSStubListener=no; " +
+          "dnsmasq: stop it or set dns.enabled=false and let it do the override). " +
+          "See 'Freeing udp/53' in the README."
+      );
+    } else {
+      logger.error("dns", `failed to bind ${host}:${port}: ${err.message}`);
+    }
   }
 
   bindUdp(host, port) {
@@ -127,22 +190,6 @@ export class DnsServer {
       let rejected = false;
 
       sock.on("error", (err) => {
-        if (err?.code === "EACCES") {
-          logger.error(
-            "dns",
-            "Port 53 needs privileges. Run ./scripts/setup-ports.sh once, or set a cap: sudo setcap 'cap_net_bind_service=+ep' $(readlink -f $(command -v node))"
-          );
-        } else if (err?.code === "EADDRINUSE") {
-          logger.error(
-            "dns",
-            `${host}:${port} is already in use — another DNS resolver holds it. ` +
-              "systemd-resolved (127.0.0.53) and dnsmasq are the usual culprits. " +
-              "Either bind this server to your LAN IP so it can coexist (SHJB_HOST=<lan-ip>, " +
-              "or dns.host in config), or free the port (systemd-resolved: set DNSStubListener=no; " +
-              "dnsmasq: stop it or set dns.enabled=false and let it do the override). " +
-              "See 'Freeing udp/53' in the README."
-          );
-        }
         if (!listening) {
           if (rejected) return;
           rejected = true;

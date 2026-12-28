@@ -463,7 +463,11 @@ Ports 53 and 443 require privileges. Options:
 
 Most Linux machines already run a resolver on port 53, so the DNS server fails
 to start with **`EADDRINUSE`**. The usual holders are **systemd-resolved** (it
-binds `127.0.0.53:53`) and **dnsmasq**. Two ways to resolve it:
+binds `127.0.0.53:53`) and **dnsmasq**. If `dns.host` is the wildcard
+`0.0.0.0`/`::` and the port is busy, the server **automatically retries on
+`dns.targetIp`** (or the detected LAN IP) — the address the console uses
+anyway — so it can coexist with the other resolver without any config change.
+Two ways to resolve it explicitly:
 
 **Bind this server to your LAN IP (no system changes).** systemd-resolved only
 listens on `127.0.0.53`, so binding selfhost-jb to your actual LAN IP lets them

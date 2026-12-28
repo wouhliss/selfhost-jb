@@ -83,7 +83,7 @@ function answerSvcb(target) {
   return rr;
 }
 
-function udpQuery(port, msg, timeoutMs = 1500) {
+function udpQuery(port, msg, timeoutMs = 1500, host = "127.0.0.1") {
   return new Promise((resolve, reject) => {
     const sock = dgram.createSocket("udp4");
     let timer = setTimeout(() => {
@@ -103,7 +103,7 @@ function udpQuery(port, msg, timeoutMs = 1500) {
       clearTimeout(timer);
       reject(err);
     });
-    sock.send(msg, port, "127.0.0.1");
+    sock.send(msg, port, host);
   });
 }
 
@@ -493,4 +493,36 @@ test("dead upstreams, malformed packets, and TCP pipelining are handled safely",
       reject(err);
     });
   });
+});
+
+test("falls back to targetIp when wildcard bind conflicts with another resolver", async (t) => {
+  const blocker = dgram.createSocket("udp4");
+  await new Promise((resolve, reject) => {
+    blocker.on("error", reject);
+    blocker.bind(0, "127.0.0.1", resolve);
+  });
+  const blockedPort = blocker.address().port;
+  t.after(
+    () =>
+      new Promise((resolve) => {
+        try {
+          blocker.close(resolve);
+        } catch {
+          resolve();
+        }
+      })
+  );
+
+  const server = new DnsServer(
+    makeStore({ host: "0.0.0.0", port: blockedPort, targetIp: "127.0.0.2" })
+  );
+  await server.start();
+  t.after(() => server.stop());
+
+  const addr = server.udpSocket.address();
+  assert.equal(addr.address, "127.0.0.2");
+  assert.ok(server.tcpServer, "TCP listener should follow the fallback host");
+
+  const reply = await udpQuery(addr.port, buildQuery("e0.nintendo.net", 1, 99), 1500, addr.address);
+  assert.equal(rcode(reply), 3);
 });
