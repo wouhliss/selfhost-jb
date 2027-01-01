@@ -53,6 +53,27 @@ function patch(file, label, find, repl) {
   log(`patched ${path.relative(ROOT, file)} (${label})`);
 }
 
+// Replace the region from `start` through `end` (both inclusive). Each marker
+// must occur exactly once and `end` must follow `start`; otherwise the upstream
+// changed the region we patch and we throw instead of guessing.
+function patchBlock(file, label, start, end, repl) {
+  const s = fs.readFileSync(file, "utf8");
+  const startCount = s.split(start).length - 1;
+  const endCount = s.split(end).length - 1;
+  const i = s.indexOf(start);
+  const j = i === -1 ? -1 : s.indexOf(end, i + start.length);
+  if (startCount !== 1 || endCount !== 1 || j === -1) {
+    throw new Error(
+      `patch "${label}" could not locate its block in ${path.relative(ROOT, file)} ` +
+        `(start=${startCount}, end=${endCount}). ` +
+        `The upstream page changed the region this project patches — review tools/sync-upstream.mjs.`
+    );
+  }
+  const out = s.slice(0, i) + repl + s.slice(j + end.length);
+  fs.writeFileSync(file, out);
+  log(`patched ${path.relative(ROOT, file)} (${label})`);
+}
+
 function rmrf(p) {
   fs.rmSync(p, { recursive: true, force: true });
 }
@@ -127,54 +148,11 @@ function applyPatches() {
   );
 
   // 2b. src/main.js — hand off to the Payload Manager served by THIS app.
-  patch(
+  patchBlock(
     path.join(DEST, "src", "main.js"),
     "main.js: self-hosted Payload Manager handoff",
-    `  // Chain is done and elfldr is up on 127.0.0.1:9021. Auto-load the Payload
-  // Manager the same way the working button does: a TOP-LEVEL NAVIGATION to
-  // elfldr's ?uri endpoint (NOT XHR -- a navigation to http://127.0.0.1 is not
-  // mixed-content-blocked, so this works from https/GitHub too). elfldr
-  // downloads + spawns pldmgr itself. We wait a moment so elfldr has bound 9021.
-  try {
-    // Diagnostic switches: ?nopld=1 skips the auto pldmgr navigation (tests the
-    // jailbreak's stability on its own); ?plddelay=<ms> changes the 3 s wait.
-    if (/(?:\\?|&)nopld=1\\b/.test(window.location.search)) {
-      logger.info('pldmgr autoload skipped (?nopld=1) — console stays on this page.');
-      return;
-    }
-    const pmDelayMatch = /(?:\\?|&)plddelay=(\\d+)\\b/.exec(window.location.search);
-    // NOTE: must be an UNCOMPRESSED host. GitHub Pages (and many CDNs) gzip
-    // this .elf (Content-Encoding: gzip), which elfldr's sceHttp fetch cannot
-    // handle -- it mallocs Content-Length (the COMPRESSED size) and reads gzip
-    // bytes, so the ELF is corrupt/truncated. raw.githubusercontent.com serves
-    // it raw: application/octet-stream, real Content-Length, no gzip, 200 direct
-    // (no redirect). Change the owner/repo/branch here if you fork or rename.
-    let pmUrl = 'https://raw.githubusercontent.com/eymenhuda/elnino/main/payloads/pldmgr_v0.6.6.elf';
-    try {
-      // Local/LAN test server: fetch the ELF from the same origin (fast, no
-      // internet roundtrip, and not gzipped like GitHub Pages).
-      if (/^https?:$/.test(location.protocol) &&
-          /^(localhost|127\\.|10\\.|192\\.168\\.|172\\.(1[6-9]|2\\d|3[01])\\.)/.test(location.hostname)) {
-        pmUrl = location.origin + '/payloads/pldmgr_v0.6.6.elf';
-      }
-    } catch (e) {}
-    const dest = 'http://127.0.0.1:9021/?uri=' + encodeURIComponent(pmUrl);
-    logger.info('');
-    logger.info('=== Jailbreak complete — loading PS5 Payload Manager v0.6.6 now… ===');
-    logger.info(\`via elfldr: \${dest}\`);
-    const go = () => { try { window.location.href = dest; } catch (e) {} };
-    if (pmDelayMatch) {
-      // Explicit fixed delay override (?plddelay=<ms>).
-      setTimeout(go, Math.max(0, Math.min(60000, Number(pmDelayMatch[1]))));
-    } else {
-      // elfldr needs a moment after the chain returns to bind 127.0.0.1:9021.
-      // Port probing from the page is blocked on PS5 WebKit, so wait 500 ms
-      // (override with ?plddelay=<ms> for tuning).
-      setTimeout(go, 500);
-    }
-  } catch (e) {
-    logger.error(\`pldmgr autoload: \${(e && e.message) || e}\`);
-  }`,
+    "  // Chain is done and elfldr is up on 127.0.0.1:9021. Auto-load the Payload",
+    "  } catch (e) {\n    logger.error(`pldmgr autoload: ${(e && e.message) || e}`);\n  }",
     `  // Chain is done and elfldr is up on 127.0.0.1:9021. Auto-load the Payload
   // Manager: a TOP-LEVEL NAVIGATION to elfldr's ?uri endpoint (NOT XHR -- a
   // navigation to http://127.0.0.1 is not mixed-content-blocked, so it works
