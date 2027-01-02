@@ -59,6 +59,8 @@ function load_script(src) {
       script.remove();
     }
 
+    // Ordered execution even when several scripts are fetched in parallel.
+    script.async = false;
     script.src = src.includes('?') ? src : `${src}?v=${CACHE_TAG}`;
     script.onload = () => {
       cleanup();
@@ -78,11 +80,13 @@ function load_script(src) {
 async function main() {
   await load_script('src/core.js');
   logger.init();
+  mark_time('load: src/core.js');
   mark_time('main: start');
 
   version.init();
 
   await load_script('src/firmware/supported.js');
+  mark_time('load: src/firmware/supported.js');
 
   if (version.console !== 5) throw new Error(`Unsupported console ${version.console}`);
 
@@ -102,31 +106,41 @@ async function main() {
 
   logger.info(`Detected PS5 firmware ${FW_VERSION} — supported.`);
 
-  await load_script(`src/firmware/offsets/${FW_VERSION}.js`);
+  // Fetch the independent chain scripts in parallel; script.async=false keeps
+  // execution in insertion order so dependencies (offsets -> calibration ->
+  // impl -> arw/boot -> fontranges-entry) stay identical.
+  const bootQuery = window.location.search || '';
+  const bootScript = /(?:\?|&)(?:full|debug|slow)=1\b/.test(bootQuery)
+ ? 'src/native/boot.original.js'
+ : /(?:\?|&)unmin=1\b/.test(bootQuery)
+ ? 'src/native/boot.fast.js'
+ : 'src/native/boot.fast.min.js';
+  const chainScripts = [
+    `src/firmware/offsets/${FW_VERSION}.js`,
+    `src/firmware/calibration/${FW_VERSION}.js`,
+    'src/firmware/impl.js',
+    'src/webkit/arw.js',
+    bootScript,
+    'src/webkit/fontranges-entry.js',
+  ];
+  await Promise.all(
+    chainScripts.map((src) => load_script(src).then(() => mark_time(`load: ${src}`))),
+  );
+
   if (typeof OFFSETS === 'undefined' || OFFSETS.firmware !== FW_VERSION) {
     throw new Error(`Offsets do not match firmware ${FW_VERSION}`);
   }
   if (OFFSETS.calibrated === false) {
     logger.info(`offsets: placeholder values for ${FW_VERSION}`);
   }
-  await load_script(`src/firmware/calibration/${FW_VERSION}.js`);
   if (typeof GEOMETRY === 'undefined' || GEOMETRY.firmware !== FW_VERSION) {
     throw new Error(`Calibration does not match firmware ${FW_VERSION}`);
   }
   if (!GEOMETRY.calibrated) {
     logger.info(`geometry: placeholder values for ${FW_VERSION}`);
   }
-  await load_script('src/firmware/impl.js');
-  await load_script('src/webkit/arw.js');
-  const bootScript = /(?:\?|&)(?:full|debug|slow)=1\b/.test(window.location.search)
- ? 'src/native/boot.original.js'
- : 'src/native/boot.fast.js';
- await load_script(bootScript);
-  await load_script('src/native/rop.js');
-  await load_script('src/native/call.js');
-  await load_script('src/native/arena.js');
-  await load_script('src/userland.js');
-  await load_script('src/webkit/fontranges-entry.js');
+  // Native helper modules (rop.js, call.js, arena.js, userland.js) are no
+  // longer loaded; the handful of boot-path helpers live in src/core.js.
   mark_time('main: scripts loaded');
 
   const result = await fontranges_main();

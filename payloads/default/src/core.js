@@ -323,6 +323,23 @@ function read_null_terminated_string(address) {
 }
 //#endregion
 
+//#region Native boot helpers
+// Minimal helpers formerly loaded from src/native/{rop,call,arena}.js.
+// Those modules are no longer loaded on the exploit path.
+const HEAP_OFFSET = 0x10000;
+let heap_top = HEAP_OFFSET;
+const SIZE_ADJUST = ['110%', '111%'];
+let adjust_toggle = 0;
+function next_size_adjust() {
+  adjust_toggle ^= 1;
+  return SIZE_ADJUST[adjust_toggle];
+}
+function seed_result(offset) {
+  stage_view.setUint32(offset, 0xdeadbeef, true);
+  stage_view.setUint32(offset + 4, 0xdeadbeef, true);
+}
+//#endregion
+
 //#region Timing
 // Phase timers: ON by default (no URL parameter needed), so every run prints the
 // [time] lines for all recorded steps once settle() is reached. Marks only push
@@ -333,6 +350,18 @@ const __perf_enabled = (function () {
 })();
 const __perf_t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
 const __perf_marks = [];
+// Lightweight counters filled by the exploit stages and printed once at settle.
+const __perf_counters = {
+  frStageLast: 0,
+  frStageMax: 0,
+  waitCalls: 0,
+  waitRequestedMs: 0,
+  spinCalls: 0,
+  spinRequestedMs: 0,
+  probePosts: 0,
+  probePres: 0,
+  beaconEvents: 0,
+};
 function perf_now() {
   return (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
 }
@@ -354,11 +383,19 @@ function mark_time(label) {
 function __dump_timing() {
   try {
     if (!__perf_enabled || !__perf_marks.length) return;
+    const c = __perf_counters;
+    // Snapshot before logger.info emits its own beacon events.
+    const counters_line =
+      `[time] counters: frStage=${c.frStageLast}/${c.frStageMax} | ` +
+      `wait=${c.waitCalls} calls, ${c.waitRequestedMs.toFixed(0)} ms requested | ` +
+      `spin=${c.spinCalls} calls, ${c.spinRequestedMs.toFixed(0)} ms requested | ` +
+      `probePost=${c.probePosts}, probePre=${c.probePres}, beacon=${c.beaconEvents}`;
     for (let i = 0; i < __perf_marks.length; i++) {
       const m = __perf_marks[i];
       if (m.live) continue;
       logger.info(`[time] ${m.label}: +${m.dt.toFixed(0)} ms (total ${(m.t - __perf_t0).toFixed(0)} ms)`);
     }
+    logger.info(counters_line);
   } catch (ignore_dump) {}
 }
 //#endregion
